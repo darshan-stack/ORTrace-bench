@@ -1,0 +1,29 @@
+# Build artifacts
+engine_cpp/build/
+build/
+*.exe
+*.dll
+*.lib
+*.pdb
+*.o
+*.obj
+*.a
+
+# Downloaded dependencies and models
+deps/
+models/
+*.onnx
+*.zip
+*.tar.gz
+*.tar.xz
+
+# Benchmark outputs
+report.json
+*.report.json
+
+# IDE / OS
+.vscode/
+.vs/
+CMakeUserPresets.json
+Thumbs.db
+.DS_Store

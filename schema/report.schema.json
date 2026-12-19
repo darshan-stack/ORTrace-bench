@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ortrace.local/schema/report.schema.json",
+  "title": "ORTrace Benchmark Report",
+  "description": "Schema for benchmark reports emitted by ortrace_bench (Milestone 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "timestamp_utc",
+    "model",
+    "runtime",
+    "benchmark",
+    "accuracy"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0"
+    },
+    "timestamp_utc": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "name", "inputs", "outputs"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1 },
+        "name": { "type": "string", "minLength": 1 },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "dtype", "shape"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "dtype": { "type": "string", "minLength": 1 },
+              "shape": {
+                "type": "array",
+                "items": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        },
+        "outputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "dtype", "shape"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "dtype": { "type": "string", "minLength": 1 },
+              "shape": {
+                "type": "array",
+                "items": { "type": "integer" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ort_version",
+        "requested_ep",
+        "actual_ep",
+        "allow_fallback",
+        "fallback_occurred",
+        "fallback_reason",
+        "graph_optimization_level",
+        "intra_op_threads",
+        "inter_op_threads",
+        "available_eps"
+      ],
+      "properties": {
+        "ort_version": { "type": "string", "minLength": 1 },
+        "requested_ep": {
+          "type": "string",
+          "enum": ["cpu", "cuda", "tensorrt", "openvino"]
+        },
+        "actual_ep": {
+          "type": "string",
+          "enum": ["cpu", "cuda", "tensorrt", "openvino"]
+        },
+        "allow_fallback": { "type": "boolean" },
+        "fallback_occurred": { "type": "boolean" },
+        "fallback_reason": { "type": ["string", "null"] },
+        "graph_optimization_level": {
+          "type": "string",
+          "enum": [
+            "ORT_DISABLE_ALL",
+            "ORT_ENABLE_BASIC",
+            "ORT_ENABLE_EXTENDED",
+            "ORT_ENABLE_ALL"
+          ]
+        },
+        "intra_op_threads": { "type": "integer", "minimum": 0 },
+        "inter_op_threads": { "type": "integer", "minimum": 0 },
+        "available_eps": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "benchmark": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["warmup_runs", "timed_runs", "latency_ms", "throughput_ips"],
+      "properties": {
+        "warmup_runs": { "type": "integer", "minimum": 0 },
+        "timed_runs": { "type": "integer", "minimum": 1 },
+        "latency_ms": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "unit",
+            "count",
+            "min",
+            "max",
+            "mean",
+            "stddev",
+            "p50",
+            "p95",
+            "p99"
+          ],
+          "properties": {
+            "method": { "type": "string", "const": "nearest-rank" },
+            "unit": { "type": "string", "const": "ms" },
+            "count": { "type": "integer", "minimum": 1 },
+            "min": { "type": "number", "minimum": 0 },
+            "max": { "type": "number", "minimum": 0 },
+            "mean": { "type": "number", "minimum": 0 },
+            "stddev": { "type": "number", "minimum": 0 },
+            "p50": { "type": "number", "minimum": 0 },
+            "p95": { "type": "number", "minimum": 0 },
+            "p99": { "type": "number", "minimum": 0 }
+          }
+        },
+        "throughput_ips": { "type": "number", "minimum": 0 }
+      }
+    },
+    "accuracy": {
+      "type": ["object", "null"]
+    }
+  }
+}

@@ -1,0 +1,135 @@
+cmake_minimum_required(VERSION 3.20)
+project(ortrace_engine_cpp LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(FetchContent)
+
+# Fetch nlohmann/json (header-only) via release archive so git is not required.
+FetchContent_Declare(
+    nlohmann_json
+    URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+set(JSON_BuildTests OFF CACHE INTERNAL "")
+
+# Fetch GoogleTest via release archive.
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+
+FetchContent_MakeAvailable(nlohmann_json googletest)
+
+# Locate ONNX Runtime C/C++ SDK.
+set(ORT_ROOT "" CACHE PATH "Path to extracted ONNX Runtime SDK root (containing include/ and lib/)")
+if(NOT ORT_ROOT)
+    file(GLOB _ort_candidates "${CMAKE_CURRENT_SOURCE_DIR}/../deps/onnxruntime-*")
+    foreach(_cand ${_ort_candidates})
+        if(IS_DIRECTORY "${_cand}" AND EXISTS "${_cand}/include/onnxruntime_cxx_api.h")
+            set(ORT_ROOT "${_cand}")
+            break()
+        endif()
+    endforeach()
+endif()
+
+if(NOT ORT_ROOT OR NOT EXISTS "${ORT_ROOT}/include/onnxruntime_cxx_api.h")
+    message(FATAL_ERROR
+        "ONNX Runtime SDK not found. Pass -DORT_ROOT=<path/to/onnxruntime> "
+        "or extract it under ../deps/onnxruntime-*")
+endif()
+message(STATUS "Using ONNX Runtime from: ${ORT_ROOT}")
+
+if(WIN32)
+    if(MINGW)
+        set(ORT_LINK_TARGET "${ORT_ROOT}/lib/onnxruntime.dll")
+    else()
+        set(ORT_LINK_TARGET "${ORT_ROOT}/lib/onnxruntime.lib")
+    endif()
+    set(ORT_RUNTIME_DLL "${ORT_ROOT}/lib/onnxruntime.dll")
+else()
+    find_library(ORT_LINK_TARGET NAMES onnxruntime PATHS "${ORT_ROOT}/lib" NO_DEFAULT_PATH REQUIRED)
+endif()
+
+# Core library (independent of ONNX Runtime for clean, fast unit testing).
+add_library(ortrace_core STATIC
+    src/stats.cpp
+    src/report.cpp
+    src/cli.cpp
+)
+target_include_directories(ortrace_core PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ortrace_core PUBLIC nlohmann_json::nlohmann_json)
+
+if(MSVC)
+    target_compile_options(ortrace_core PRIVATE /W4)
+else()
+    target_compile_options(ortrace_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+# Benchmark CLI executable linked against ONNX Runtime C++ API.
+add_executable(ortrace_bench
+    src/input_gen.cpp
+    src/bench_runner.cpp
+    src/main.cpp
+)
+target_include_directories(ortrace_bench PRIVATE "${ORT_ROOT}/include")
+target_link_libraries(ortrace_bench PRIVATE ortrace_core "${ORT_LINK_TARGET}")
+
+if(MSVC)
+    target_compile_options(ortrace_bench PRIVATE /W4)
+else()
+    target_compile_options(ortrace_bench PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(MINGW)
+    target_link_options(ortrace_bench PRIVATE -static-libgcc -static-libstdc++)
+    get_filename_component(_mingw_bin_dir "${CMAKE_CXX_COMPILER}" DIRECTORY)
+    if(EXISTS "${_mingw_bin_dir}/libwinpthread-1.dll")
+        add_custom_command(TARGET ortrace_bench POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_mingw_bin_dir}/libwinpthread-1.dll"
+                "$<TARGET_FILE_DIR:ortrace_bench>"
+        )
+    endif()
+endif()
+
+if(WIN32 AND EXISTS "${ORT_RUNTIME_DLL}")
+    add_custom_command(TARGET ortrace_bench POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${ORT_RUNTIME_DLL}"
+            "$<TARGET_FILE_DIR:ortrace_bench>"
+        COMMENT "Copying onnxruntime.dll next to ortrace_bench"
+    )
+    file(GLOB _ort_extra_dlls "${ORT_ROOT}/lib/onnxruntime_providers_*.dll")
+    foreach(_dll ${_ort_extra_dlls})
+        add_custom_command(TARGET ortrace_bench POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${_dll}"
+                "$<TARGET_FILE_DIR:ortrace_bench>"
+        )
+    endforeach()
+endif()
+
+# Unit tests.
+enable_testing()
+add_executable(ortrace_tests
+    tests/test_stats.cpp
+    tests/test_report.cpp
+)
+target_link_libraries(ortrace_tests PRIVATE ortrace_core GTest::gtest_main)
+
+if(MSVC)
+    target_compile_options(ortrace_tests PRIVATE /W4)
+else()
+    target_compile_options(ortrace_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(MINGW)
+    target_link_options(ortrace_tests PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
+include(GoogleTest)
+gtest_discover_tests(ortrace_tests DISCOVERY_MODE PRE_TEST)
