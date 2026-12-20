@@ -102,8 +102,10 @@ nlohmann::json serialize_report(const ReportData& report) {
             item["start_us"] = ev.start_us;
             item["duration_us"] = ev.duration_us;
             item["is_memcpy"] = ev.is_memcpy;
-            item["input_shape"] = ev.input_shape.value_or(nlohmann::json(nullptr));
-            item["output_shape"] = ev.output_shape.value_or(nlohmann::json(nullptr));
+            item["input_shape"] =
+                ev.input_shape ? nlohmann::json(*ev.input_shape) : nlohmann::json(nullptr);
+            item["output_shape"] =
+                ev.output_shape ? nlohmann::json(*ev.output_shape) : nlohmann::json(nullptr);
             item["precision"] = ev.precision;
             arr.push_back(item);
         }
