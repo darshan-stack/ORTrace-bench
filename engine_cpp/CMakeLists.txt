@@ -5,13 +5,16 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+
 include(FetchContent)
 
 # Fetch nlohmann/json (header-only) via release archive so git is not required.
 FetchContent_Declare(
     nlohmann_json
     URL https://github.com/nlohmann/json/releases/download/v3.12.0/json.tar.xz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 set(JSON_BuildTests OFF CACHE INTERNAL "")
 
@@ -19,7 +22,6 @@ set(JSON_BuildTests OFF CACHE INTERNAL "")
 FetchContent_Declare(
     googletest
     URL https://github.com/google/googletest/archive/refs/tags/v1.18.0.tar.gz
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
@@ -153,3 +155,39 @@ endif()
 
 include(GoogleTest)
 gtest_discover_tests(ortrace_tests DISCOVERY_MODE PRE_TEST)
+
+# Integration tests: exercise the benchmark runner against small checked-in models.
+add_executable(ortrace_integration_tests
+    tests/test_integration.cpp
+    src/bench_runner.cpp
+    src/input_gen.cpp
+    src/trace_parser.cpp
+)
+target_include_directories(ortrace_integration_tests PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${ORT_ROOT}/include"
+)
+target_compile_definitions(ortrace_integration_tests PRIVATE
+    ORTRACE_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
+)
+target_link_libraries(ortrace_integration_tests PRIVATE
+    ortrace_core "${ORT_LINK_TARGET}" GTest::gtest_main
+)
+if(MSVC)
+    target_compile_options(ortrace_integration_tests PRIVATE /W4)
+else()
+    target_compile_options(ortrace_integration_tests PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+gtest_discover_tests(ortrace_integration_tests DISCOVERY_MODE PRE_TEST)
+
+# Validate a generated report against schema/report.schema.json (Python + jsonschema).
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME ReportSchemaValidation
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tests/python/test_report_schema.py"
+            --bench "$<TARGET_FILE:ortrace_bench>"
+            --schema "${CMAKE_CURRENT_SOURCE_DIR}/../schema/report.schema.json"
+            --model "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/tiny_static.onnx"
+    )
+endif()
