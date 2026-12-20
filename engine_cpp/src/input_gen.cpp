@@ -258,7 +258,10 @@ std::vector<GeneratedInput> generate_model_inputs(
         auto tensor_info = type_info.GetTensorTypeAndShapeInfo();
         const ONNXTensorElementDataType elem_type = tensor_info.GetElementType();
         const std::vector<int64_t> raw_shape = tensor_info.GetShape();
-        const std::vector<const char*> raw_sym_dims = tensor_info.GetSymbolicDimensions();
+        std::vector<const char*> raw_sym_dims(raw_shape.size(), nullptr);
+        if (!raw_sym_dims.empty()) {
+            tensor_info.GetSymbolicDimensions(raw_sym_dims.data(), raw_sym_dims.size());
+        }
         std::vector<std::string> sym_dims;
         sym_dims.reserve(raw_sym_dims.size());
         for (const char* s : raw_sym_dims) {
