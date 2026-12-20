@@ -42,3 +42,9 @@ CMakeUserPresets.json
 Thumbs.db
 .DS_Store
 node_modules
+
+# Downloaded SDK archives
+*.tgz
+
+# Python test caches
+.pytest_cache/
