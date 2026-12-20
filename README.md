@@ -76,6 +76,8 @@ ORTrace-bench/
     tests/                      GoogleTest suite + trace fixture
   quantizer_py/                 ortrace-quantize (Python 3.11+, ONNX Runtime)
   web_lab/                      Next.js static-export report viewer
+    tests/                      TypeScript/Node schema validation test
+  tests/python/                 Python schema and quantizer tests
   docs/                         known limitations, milestone notes, interview questions
   scripts/                      validate_report.py
   .github/workflows/ci.yml      CI
@@ -251,6 +253,7 @@ inputs were RNG-generated from metadata).
 | Next.js | 16.5.3 | MIT |
 | React | 19.3.1 | MIT |
 | Tailwind CSS | 4.3.5 | MIT |
+| ajv (Node, tests) | 8.17.1 (exact in `web_lab/package.json`) | MIT |
 
 Provider support depends on the ONNX Runtime build and installed provider
 libraries. CUDA, TensorRT and OpenVINO have not been verified on hardware here;

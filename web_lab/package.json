@@ -9,7 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "gen-types": "node scripts/gen-types.mjs"
+    "gen-types": "node scripts/gen-types.mjs",
+    "test": "node --test tests/report-schema.test.mjs"
   },
   "dependencies": {
     "@types/node": "^26.6.12",
@@ -21,6 +22,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "ajv": "8.17.1",
     "autoprefixer": "^10.7.1",
     "json-schema-to-typescript": "^16.0.0",
     "postcss": "^8.5.35",
