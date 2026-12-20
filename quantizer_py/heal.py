@@ -12,6 +12,12 @@ from .diagnose import diagnose_model
 from .quantize import QuantizeConfig, quantize_model
 
 
+def _rewind(reader) -> None:
+    rewind = getattr(reader, "rewind", None)
+    if callable(rewind):
+        rewind()
+
+
 def heal_model(
     fp32_model_path: str,
     qdq_model_path: str,
@@ -38,6 +44,7 @@ def heal_model(
         extra_options=cfg.extra_options,
     )
 
+    _rewind(calibration_data_reader)
     quantize_model(
         model_path=fp32_model_path,
         output_path=calibrated_qdq_path,
@@ -45,10 +52,12 @@ def heal_model(
         config=heal_cfg,
     )
 
+    _rewind(calibration_data_reader)
     before = diagnose_model(
         fp32_model_path, qdq_model_path, calibration_data_reader,
         sensitivity_threshold_db=sensitivity_threshold_db,
     )
+    _rewind(calibration_data_reader)
     after = diagnose_model(
         fp32_model_path, calibrated_qdq_path, calibration_data_reader,
         sensitivity_threshold_db=sensitivity_threshold_db,
