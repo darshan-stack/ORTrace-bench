@@ -85,6 +85,33 @@ TEST(StatsTest, NearestRankOnSmallSizes) {
     EXPECT_DOUBLE_EQ(s20.p99_ms, 10.0);
 }
 
+TEST(StatsTest, NearestRankEdgeCases) {
+    // n = 1: every percentile is the single sample.
+    const std::vector<double> one = {7.5};
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(one, 50.0), 7.5);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(one, 95.0), 7.5);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(one, 99.0), 7.5);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(one, 100.0), 7.5);
+
+    // n = 2: p99 -> ceil(1.98) = 2nd (max), p50 -> ceil(1.0) = 1st.
+    const std::vector<double> two = {1.0, 2.0};
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(two, 50.0), 1.0);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(two, 99.0), 2.0);
+
+    // n = 10: p99 -> ceil(9.9) = 10th (max), p95 -> ceil(9.5) = 10th.
+    std::vector<double> ten;
+    for (int i = 1; i <= 10; ++i) ten.push_back(static_cast<double>(i));
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(ten, 95.0), 10.0);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(ten, 99.0), 10.0);
+    EXPECT_DOUBLE_EQ(nearest_rank_percentile_sorted(ten, 10.0), 1.0);
+
+    // compute_latency_stats on 3 samples: p99 is the maximum sample.
+    const auto s3 = compute_latency_stats({9.0, 1.0, 5.0});
+    EXPECT_DOUBLE_EQ(s3.p50_ms, 5.0);
+    EXPECT_DOUBLE_EQ(s3.p95_ms, 9.0);
+    EXPECT_DOUBLE_EQ(s3.p99_ms, 9.0);
+}
+
 TEST(StatsTest, ThroughputComputation) {
     EXPECT_DOUBLE_EQ(compute_throughput_ips(10.0), 100.0);
     EXPECT_DOUBLE_EQ(compute_throughput_ips(2.5), 400.0);
