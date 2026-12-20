@@ -87,11 +87,11 @@ std::string html_escape(const std::string& s) {
 }
 
 std::string model_key(const json& j) {
-    return jstr(j, "model", "") + "|" + jstr(j["model"], "name", "");
+    return j.contains("model") ? jstr(j["model"], "name", "") : "";
 }
 
 std::string ort_key(const json& j) {
-    return jstr(j, "runtime", "") + "|" + jstr(j["runtime"], "ort_version", "");
+    return j.contains("runtime") ? jstr(j["runtime"], "ort_version", "") : "";
 }
 
 std::string ep_key(const json& j) {
@@ -315,8 +315,10 @@ int main(int argc, char** argv) {
 
         ortrace::check_compatibility(before, after, opts.force);
 
-        const auto b_lat = before["benchmark"]["latency_ms"];
-        const auto a_lat = after["benchmark"]["latency_ms"];
+        const auto b_bench = before["benchmark"];
+        const auto a_bench = after["benchmark"];
+        const auto b_lat = b_bench["latency_ms"];
+        const auto a_lat = a_bench["latency_ms"];
 
         const double b_mean = jnum(b_lat, "mean", 0.0);
         const double a_mean = jnum(a_lat, "mean", 0.0);
@@ -358,11 +360,11 @@ int main(int argc, char** argv) {
              << " | " << std::setw(8) << fmt_ms(jnum(a_lat, "p99", 0.0))
              << " | " << std::setw(8)
              << fmt_ms(jnum(a_lat, "p99", 0.0) - jnum(b_lat, "p99", 0.0)) << " |          | \n";
-        text << "throughput (inf/s)| " << std::setw(8) << fmt_ms(jnum(b_lat, "throughput_ips", 0.0))
-             << " | " << std::setw(8) << fmt_ms(jnum(a_lat, "throughput_ips", 0.0))
+        text << "throughput (inf/s)| " << std::setw(8) << fmt_ms(jnum(b_bench, "throughput_ips", 0.0))
+             << " | " << std::setw(8) << fmt_ms(jnum(a_bench, "throughput_ips", 0.0))
              << " | " << std::setw(8)
-             << fmt_ms(jnum(a_lat, "throughput_ips", 0.0) -
-                       jnum(b_lat, "throughput_ips", 0.0)) << " |          | \n";
+             << fmt_ms(jnum(a_bench, "throughput_ips", 0.0) -
+                       jnum(b_bench, "throughput_ips", 0.0)) << " |          | \n";
 
         std::cout << text.str();
 
