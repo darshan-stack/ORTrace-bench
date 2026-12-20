@@ -32,6 +32,7 @@ class SyntheticCalibrationReader(CalibrationDataReader):
             model_path, providers=["CPUExecutionProvider"]
         )
         self._input_names = [i.name for i in self._session.get_inputs()]
+        self._seed = seed
         self._rng = np.random.default_rng(seed)
         self._sample_count = sample_count
         self._index = 0
@@ -42,7 +43,7 @@ class SyntheticCalibrationReader(CalibrationDataReader):
         self._index += 1
         feeds: dict[str, np.ndarray] = {}
         for inp in self._session.get_inputs():
-            shape = [d if d and d > 0 else 1 for d in inp.shape or [1]]
+            shape = [d if isinstance(d, int) and d > 0 else 1 for d in inp.shape or [1]]
             dtype = np.float32
             feeds[inp.name] = self._rng.uniform(
                 -1.0, 1.0, size=tuple(shape)
@@ -51,6 +52,7 @@ class SyntheticCalibrationReader(CalibrationDataReader):
 
     def rewind(self) -> None:
         self._index = 0
+        self._rng = np.random.default_rng(self._seed)
 
 
 def _build_calibration_reader(model_path: str, sample_count: int) -> CalibrationDataReader:
@@ -217,6 +219,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_heal = sub.add_parser("heal", help="Exclude sensitive nodes and re-quantize")
     add_io(p_heal)
+    p_heal.add_argument("qdq_model", help="QDQ ONNX model path")
     p_heal.add_argument("output", help="Output healed QDQ model path")
     p_heal.set_defaults(func=cmd_heal)
 
