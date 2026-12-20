@@ -89,6 +89,37 @@ nlohmann::json serialize_report(const ReportData& report) {
     // Milestone 1: accuracy stays strictly null.
     j["accuracy"] = nullptr;
 
+    // Timeline (Milestone 2): null when profiling was not requested.
+    if (report.timeline.empty()) {
+        j["timeline"] = nullptr;
+    } else {
+        nlohmann::json arr = nlohmann::json::array();
+        for (const auto& ev : report.timeline) {
+            nlohmann::json item;
+            item["op_name"] = ev.op_name;
+            item["op_type"] = ev.op_type;
+            item["ep"] = ev.ep;
+            item["start_us"] = ev.start_us;
+            item["duration_us"] = ev.duration_us;
+            item["is_memcpy"] = ev.is_memcpy;
+            item["input_shape"] = ev.input_shape.value_or(nlohmann::json(nullptr));
+            item["output_shape"] = ev.output_shape.value_or(nlohmann::json(nullptr));
+            item["precision"] = ev.precision;
+            arr.push_back(item);
+        }
+        j["timeline"] = arr;
+    }
+
+    // Provenance: benchmark inputs are synthetic by construction.
+    if (report.provenance.has_value()) {
+        nlohmann::json prov;
+        prov["is_synthetic"] = report.provenance->is_synthetic;
+        prov["notes"] = report.provenance->notes.value_or(nlohmann::json(nullptr));
+        j["provenance"] = prov;
+    } else {
+        j["provenance"] = nullptr;
+    }
+
     return j;
 }
 

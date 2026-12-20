@@ -1,0 +1,44 @@
+{
+  "traceEvents": [
+    {
+      "cat": "Node",
+      "name": "MobilenetV2/Conv/Conv2D",
+      "ph": "X",
+      "ts": 120.5,
+      "dur": 340.25,
+      "pid": 1,
+      "tid": 2,
+      "args": { "op_type": "Conv", "execution_provider": "CPUExecutionProvider" }
+    },
+    {
+      "cat": "Node",
+      "name": "MobilenetV2/expanded_conv/Relu",
+      "ph": "X",
+      "ts": 461.0,
+      "dur": 55.5,
+      "pid": 1,
+      "tid": 2,
+      "args": { "op_type": "Relu", "execution_provider": "CPUExecutionProvider" }
+    },
+    {
+      "cat": "Memcpy",
+      "name": "Memcpy DtoH",
+      "ph": "X",
+      "ts": 517.0,
+      "dur": 12.0,
+      "pid": 1,
+      "tid": 3,
+      "args": { "op_type": "Memcpy", "execution_provider": "CUDAExecutionProvider" }
+    },
+    {
+      "cat": "Node",
+      "name": "dropped-instant-event",
+      "ph": "i",
+      "ts": 530.0,
+      "pid": 1,
+      "tid": 2,
+      "args": { "op_type": "ShouldNotAppear" }
+    }
+  ],
+  "otherMetadata": { "ignored": true }
+}

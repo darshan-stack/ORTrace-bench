@@ -75,11 +75,11 @@ endif()
 add_executable(ortrace_bench
     src/input_gen.cpp
     src/bench_runner.cpp
+    src/trace_parser.cpp
     src/main.cpp
 )
 target_include_directories(ortrace_bench PRIVATE "${ORT_ROOT}/include")
 target_link_libraries(ortrace_bench PRIVATE ortrace_core "${ORT_LINK_TARGET}")
-
 if(MSVC)
     target_compile_options(ortrace_bench PRIVATE /W4)
 else()
@@ -114,11 +114,31 @@ if(WIN32 AND EXISTS "${ORT_RUNTIME_DLL}")
     endforeach()
 endif()
 
+# Report diff CLI (independent of ONNX Runtime for clean unit testing).
+add_executable(ortrace_diff
+    src/diff.cpp
+)
+target_include_directories(ortrace_diff PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(ortrace_diff PRIVATE ortrace_core nlohmann_json::nlohmann_json)
+if(MSVC)
+    target_compile_options(ortrace_diff PRIVATE /W4)
+else()
+    target_compile_options(ortrace_diff PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+if(MINGW)
+    target_link_options(ortrace_diff PRIVATE -static-libgcc -static-libstdc++)
+endif()
+
 # Unit tests.
 enable_testing()
 add_executable(ortrace_tests
     tests/test_stats.cpp
     tests/test_report.cpp
+    tests/test_trace_parser.cpp
+    src/trace_parser.cpp
+)
+target_compile_definitions(ortrace_tests PRIVATE
+    ORTRACE_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
 )
 target_link_libraries(ortrace_tests PRIVATE ortrace_core GTest::gtest_main)
 

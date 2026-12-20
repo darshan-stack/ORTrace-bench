@@ -31,6 +31,8 @@ struct CliOptions {
     int runs = 100;
     std::string export_path = "report.json";
     bool allow_fallback = false;
+    bool profile = false;
+    std::string profile_path;
     uint64_t seed = 42;
     std::map<std::string, int64_t> dynamic_dims;                    // --dim name=value
     std::map<std::string, std::vector<int64_t>> input_shapes;       // --input-shape name:d0,d1,...

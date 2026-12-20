@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
@@ -13,6 +14,7 @@
 
 #include "input_gen.hpp"
 #include "stats.hpp"
+#include "trace_parser.hpp"
 
 namespace ortrace {
 
@@ -177,83 +179,118 @@ ReportData run_benchmark(const CliOptions& opts) {
     const EpConfigResult ep_result = configure_execution_provider(
         session_options, opts.ep, opts.allow_fallback, available_eps);
 
+    std::string profile_prefix;
+    if (opts.profile) {
+        profile_prefix = opts.profile_path.empty() ? "ortrace_profile" : opts.profile_path;
 #if defined(_WIN32)
-    const std::wstring model_path_ort = model_fs_path.wstring();
-    Ort::Session session(env, model_path_ort.c_str(), session_options);
+        session_options.EnableProfiling(
+            std::wstring(profile_prefix.begin(), profile_prefix.end()).c_str());
 #else
-    Ort::Session session(env, opts.model_path.c_str(), session_options);
+        session_options.EnableProfiling(profile_prefix.c_str());
+#endif
+    }
+
+    // Run the session inside a scoped block so the ONNX Runtime session is
+    // destroyed (flushing the profile file) before we scan for the trace output.
+    std::vector<TimelineEvent> timeline;
+    std::vector<TensorInfoRecord> report_model_inputs;
+    std::vector<TensorInfoRecord> report_model_outputs;
+    LatencyStats stats{};
+    {
+#if defined(_WIN32)
+        const std::wstring model_path_ort = model_fs_path.wstring();
+        Ort::Session session(env, model_path_ort.c_str(), session_options);
+#else
+        Ort::Session session(env, opts.model_path.c_str(), session_options);
 #endif
 
-    Ort::MemoryInfo memory_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
-    std::vector<GeneratedInput> inputs = generate_model_inputs(
-        session, memory_info, opts.dynamic_dims, opts.input_shapes, opts.seed);
+        Ort::MemoryInfo memory_info = Ort::MemoryInfo::CreateCpu(OrtArenaAllocator, OrtMemTypeDefault);
+        std::vector<GeneratedInput> inputs = generate_model_inputs(
+            session, memory_info, opts.dynamic_dims, opts.input_shapes, opts.seed);
 
-    std::vector<const char*> input_names;
-    std::vector<Ort::Value> input_tensors;
-    input_names.reserve(inputs.size());
-    input_tensors.reserve(inputs.size());
+        std::vector<const char*> input_names;
+        std::vector<Ort::Value> input_tensors;
+        input_names.reserve(inputs.size());
+        input_tensors.reserve(inputs.size());
 
-    std::vector<TensorInfoRecord> input_records;
-    input_records.reserve(inputs.size());
-    for (auto& in : inputs) {
-        input_names.push_back(in.name.c_str());
-        input_tensors.push_back(std::move(in.tensor));
-        input_records.push_back({in.name, in.dtype, in.shape});
-    }
+        std::vector<TensorInfoRecord> input_records;
+        input_records.reserve(inputs.size());
+        for (auto& in : inputs) {
+            input_names.push_back(in.name.c_str());
+            input_tensors.push_back(std::move(in.tensor));
+            input_records.push_back({in.name, in.dtype, in.shape});
+        }
 
-    Ort::AllocatorWithDefaultOptions allocator;
-    std::vector<std::string> output_names_owned;
-    std::vector<TensorInfoRecord> output_records =
-        collect_output_metadata(session, allocator, output_names_owned);
-    std::vector<const char*> output_names;
-    output_names.reserve(output_names_owned.size());
-    for (const auto& name : output_names_owned) {
-        output_names.push_back(name.c_str());
-    }
+        Ort::AllocatorWithDefaultOptions allocator;
+        std::vector<std::string> output_names_owned;
+        std::vector<TensorInfoRecord> output_records =
+            collect_output_metadata(session, allocator, output_names_owned);
+        std::vector<const char*> output_names;
+        output_names.reserve(output_names_owned.size());
+        for (const auto& name : output_names_owned) {
+            output_names.push_back(name.c_str());
+        }
 
-    Ort::RunOptions run_options;
+        Ort::RunOptions run_options;
 
-    // Warmup runs (excluded from latency statistics).
-    for (int i = 0; i < opts.warmup; ++i) {
-        auto outputs = session.Run(run_options,
-                                   input_names.data(),
-                                   input_tensors.data(),
-                                   input_tensors.size(),
-                                   output_names.data(),
-                                   output_names.size());
-        (void)outputs;
-    }
+        // Warmup runs (excluded from latency statistics).
+        for (int i = 0; i < opts.warmup; ++i) {
+            auto outputs = session.Run(run_options,
+                                       input_names.data(),
+                                       input_tensors.data(),
+                                       input_tensors.size(),
+                                       output_names.data(),
+                                       output_names.size());
+            (void)outputs;
+        }
 
-    // Timed runs.
-    std::vector<double> latencies_ms;
-    latencies_ms.reserve(static_cast<size_t>(opts.runs));
+        // Timed runs.
+        std::vector<double> latencies_ms;
+        latencies_ms.reserve(static_cast<size_t>(opts.runs));
 
-    using Clock = std::chrono::steady_clock;
-    for (int i = 0; i < opts.runs; ++i) {
-        const auto start = Clock::now();
-        auto outputs = session.Run(run_options,
-                                   input_names.data(),
-                                   input_tensors.data(),
-                                   input_tensors.size(),
-                                   output_names.data(),
-                                   output_names.size());
-        const auto end = Clock::now();
-        const double elapsed_ms =
-            std::chrono::duration<double, std::milli>(end - start).count();
-        latencies_ms.push_back(elapsed_ms);
+        using Clock = std::chrono::steady_clock;
+        for (int i = 0; i < opts.runs; ++i) {
+            const auto start = Clock::now();
+            auto outputs = session.Run(run_options,
+                                       input_names.data(),
+                                       input_tensors.data(),
+                                       input_tensors.size(),
+                                       output_names.data(),
+                                       output_names.size());
+            const auto end = Clock::now();
+            const double elapsed_ms =
+                std::chrono::duration<double, std::milli>(end - start).count();
+            latencies_ms.push_back(elapsed_ms);
 
-        // Capture resolved output shapes from the first timed run.
-        if (i == 0 && outputs.size() == output_records.size()) {
-            for (size_t o = 0; o < outputs.size(); ++o) {
-                if (outputs[o].IsTensor()) {
-                    auto info = outputs[o].GetTensorTypeAndShapeInfo();
-                    output_records[o].shape = info.GetShape();
+            // Capture resolved output shapes from the first timed run.
+            if (i == 0 && outputs.size() == output_records.size()) {
+                for (size_t o = 0; o < outputs.size(); ++o) {
+                    if (outputs[o].IsTensor()) {
+                        auto info = outputs[o].GetTensorTypeAndShapeInfo();
+                        output_records[o].shape = info.GetShape();
+                    }
                 }
             }
         }
-    }
 
-    const LatencyStats stats = compute_latency_stats(latencies_ms);
+        stats = compute_latency_stats(latencies_ms);
+
+        // Move captured data out of the scoped block.
+        report_model_inputs = std::move(input_records);
+        report_model_outputs = std::move(output_records);
+    }  // session destroyed here -> ORT profile file flushed
+
+    // Parse ORT profile trace if profiling was enabled.
+    if (opts.profile) {
+        const std::filesystem::path prefix_path(profile_prefix);
+        const std::string dir = prefix_path.has_parent_path()
+                                    ? prefix_path.parent_path().string()
+                                    : "";
+        const std::string prefix = prefix_path.filename().string();
+        if (auto found = find_latest_profile_file(dir, prefix)) {
+            timeline = parse_ort_trace(*found);
+        }
+    }
 
     ReportData report;
     report.schema_version = "1.0.0";
@@ -261,8 +298,8 @@ ReportData run_benchmark(const CliOptions& opts) {
 
     report.model.path = opts.model_path;
     report.model.name = model_fs_path.filename().string();
-    report.model.inputs = std::move(input_records);
-    report.model.outputs = std::move(output_records);
+    report.model.inputs = std::move(report_model_inputs);
+    report.model.outputs = std::move(report_model_outputs);
 
     report.runtime.ort_version = OrtGetApiBase()->GetVersionString();
     report.runtime.requested_ep = to_string(opts.ep);
@@ -279,6 +316,16 @@ ReportData run_benchmark(const CliOptions& opts) {
     report.benchmark.timed_runs = opts.runs;
     report.benchmark.latency_ms = stats;
     report.benchmark.throughput_ips = compute_throughput_ips(stats.mean_ms);
+
+    report.timeline = std::move(timeline);
+
+    // Honest provenance: inputs are RNG-generated, not real data.
+    ProvenanceReport provenance;
+    provenance.is_synthetic = true;
+    provenance.notes =
+        "Benchmark inputs generated from model input metadata with a seeded RNG; "
+        "latency is real, input data is synthetic.";
+    report.provenance = std::move(provenance);
 
     return report;
 }

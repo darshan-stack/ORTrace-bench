@@ -1,0 +1,29 @@
+{
+  "name": "ortrace-web-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Client-side ortrace report viewer (Next.js static export, no upload).",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit",
+    "gen-types": "node scripts/gen-types.mjs"
+  },
+  "dependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.1.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "autoprefixer": "^10.7.1",
+    "json-schema-to-typescript": "^16.0.0",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5"
+  }
+}

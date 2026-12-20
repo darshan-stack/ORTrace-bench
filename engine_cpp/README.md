@@ -1,10 +1,18 @@
-# ortrace `engine_cpp` (Milestone 1)
+# engine_cpp
 
-C++20 CLI benchmarking tool built on the ONNX Runtime C++ API.
+C++20 ONNX Runtime benchmark + trace tools.
+
+- **`ortrace_bench`** — benchmark an ONNX model and emit a JSON report
+  (`schema/report.schema.json`).
+- **`ortrace_diff`** — compare two reports; refuses on mismatch unless
+  `--force`; emits a text table and a self-contained HTML timeline diff.
+- **`ortrace_tests`** — GoogleTest suite (stats, serializer, CLI).
 
 ## Build
 
-Requires CMake >= 3.20, a C++20 compiler (MSVC, Clang, or MinGW-w64 GCC), and an extracted ONNX Runtime SDK (`include/` and `lib/`). `nlohmann/json` and `GoogleTest` are fetched automatically via `FetchContent`.
+Requires CMake >= 3.20, a C++20 compiler, and an extracted ONNX Runtime SDK
+(`include/` and `lib/`). `nlohmann/json` (MIT) and GoogleTest (BSD-3) are
+fetched via FetchContent.
 
 ```bash
 cmake -S engine_cpp -B engine_cpp/build -DORT_ROOT=<path/to/onnxruntime>
@@ -12,9 +20,10 @@ cmake --build engine_cpp/build --config Release
 ctest --test-dir engine_cpp/build --output-on-failure
 ```
 
-If ONNX Runtime is extracted under `deps/onnxruntime-*`, `-DORT_ROOT` is auto-detected.
+If the SDK is extracted under `deps/onnxruntime-*`, `-DORT_ROOT` is
+auto-detected.
 
-## Usage
+## ortrace_bench usage
 
 ```bash
 ortrace_bench \
@@ -23,21 +32,36 @@ ortrace_bench \
   --threads 4 \
   --warmup 20 \
   --runs 100 \
+  --profile \
   --export report.json
 ```
 
-### Options
-- `--model <path>`: Path to ONNX model (required).
-- `--ep cpu|cuda|tensorrt|openvino`: Requested execution provider (default: `cpu`). Fails with an error listing available providers if unavailable unless `--allow-fallback` is passed.
-- `--allow-fallback`: Fall back to CPU if the requested EP is unavailable or fails to initialize, recording `actual_ep` and `fallback_reason`.
-- `--threads <N>`: Intra-op threads (`0` = ORT default).
-- `--inter-threads <N>`: Inter-op threads (`0` = ORT default).
-- `--opt-level disable|basic|extended|all`: Graph optimization level (default: `ORT_ENABLE_ALL`). Also accepts `ORT_*` names.
-- `--warmup <N>`: Warmup inferences excluded from latency stats (default: `20`).
-- `--runs <N>`: Timed inferences (default: `100`).
-- `--export <path>`: JSON report output path validated against `schema/report.schema.json` (default: `report.json`).
-- `--dim <name=value>`: Override a symbolic dynamic dimension (repeatable).
-- `--input-shape <input_name:d0,d1,...>`: Override full shape for an input tensor (repeatable).
-- `--seed <uint64>`: Deterministic RNG seed for synthetic inputs (default: `42`).
+| Flag | Meaning |
+|---|---|
+| `--model <path>` | ONNX model (required) |
+| `--ep cpu\|cuda\|tensorrt\|openvino` | Requested EP (default `cpu`). Fails with a list of available providers if missing, unless `--allow-fallback`. |
+| `--allow-fallback` | Fall back to CPU; records `actual_ep` and `fallback_reason`. |
+| `--threads <N>` / `--inter-threads <N>` | Intra/inter-op threads (0 = ORT default). |
+| `--opt-level disable\|basic\|extended\|all` | Graph optimization level (default `ORT_ENABLE_ALL`). |
+| `--warmup <N>` / `--runs <N>` | Warmup (excluded) and timed runs. |
+| `--profile [prefix]` | Enable ORT profiling and add `timeline[]` to the report. |
+| `--export <path>` | Report output path (default `report.json`). |
+| `--dim name=value` | Resolve a symbolic dynamic dimension (repeatable). |
+| `--input-shape name:d0,d1,...` | Override a full input shape (repeatable). |
+| `--seed <uint64>` | RNG seed for synthetic inputs (default 42). |
 
-Latency percentiles (`p50`, `p95`, `p99`) use the nearest-rank method. `accuracy` is `null` in Milestone 1.
+Percentiles use the nearest-rank method on timed runs only. `accuracy` is
+null. `provenance.is_synthetic` is true — inputs are RNG-generated; latency
+numbers are real measurements.
+
+## ortrace_diff usage
+
+```bash
+ortrace_diff before.json after.json [--force] [--html diff.html]
+```
+
+Refuses with a clear error when model, ORT version or execution provider
+differ, unless `--force`. The HTML output is fully self-contained (no CDN).
+The mean-latency row carries a `RUN-TO-RUN NOISE EXCEEDS DELTA` warning when
+the combined standard error of the two means is larger than the observed
+delta.

@@ -21,9 +21,24 @@ models/
 report.json
 *.report.json
 
+# Web lab
+web_lab/node_modules/
+web_lab/.next/
+web_lab/out/
+web_lab/next-env.d.ts
+*.tsbuildinfo
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
 # IDE / OS
 .vscode/
 .vs/
 CMakeUserPresets.json
 Thumbs.db
 .DS_Store
+node_modules

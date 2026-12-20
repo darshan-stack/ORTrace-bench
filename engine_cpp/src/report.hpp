@@ -44,12 +44,31 @@ struct BenchmarkReport {
     double throughput_ips = 0.0;
 };
 
+struct TimelineEvent {
+    std::string op_name;
+    std::string op_type;
+    std::string ep;
+    double start_us = 0.0;
+    double duration_us = 0.0;
+    bool is_memcpy = false;
+    std::optional<std::vector<int64_t>> input_shape;
+    std::optional<std::vector<int64_t>> output_shape;
+    std::string precision = "unknown";
+};
+
+struct ProvenanceReport {
+    bool is_synthetic = true;  // bench inputs are generated from metadata
+    std::optional<std::string> notes;
+};
+
 struct ReportData {
     std::string schema_version = "1.0.0";
     std::string timestamp_utc;
     ModelReport model;
     RuntimeReport runtime;
     BenchmarkReport benchmark;
+    std::vector<TimelineEvent> timeline;
+    std::optional<ProvenanceReport> provenance;
 };
 
 // Returns current UTC timestamp in ISO-8601 format: YYYY-MM-DDTHH:MM:SSZ.

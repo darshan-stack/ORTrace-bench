@@ -183,6 +183,8 @@ std::string format_usage(const char* argv0) {
         << "  --runs <N>                 Number of timed runs (default: 100)\n"
         << "  --export <path>            Output JSON report path (default: report.json)\n"
         << "  --allow-fallback           Fall back to CPU if requested EP is unavailable\n"
+        << "  --profile                  Enable ONNX Runtime profiling (Chrome trace JSON)\n"
+        << "  --profile [path]           Profile output path prefix (default: ./ortrace_profile)\n"
         << "  --dim <name=value>         Override a symbolic dynamic dimension (repeatable)\n"
         << "  --input-shape <name:dims>  Override full shape for an input, e.g. x:1,3,224,224 (repeatable)\n"
         << "  --seed <uint64>            RNG seed for synthetic input generation (default: 42)\n"
@@ -218,6 +220,12 @@ CliOptions parse_cli(int argc, char** argv) {
             opts.export_path = require_arg(argc, argv, i, arg);
         } else if (arg == "--allow-fallback") {
             opts.allow_fallback = true;
+        } else if (arg == "--profile") {
+            opts.profile = true;
+            // Optional next arg is the profile output path prefix.
+            if (i + 1 < argc && argv[i + 1][0] != '-') {
+                opts.profile_path = std::string(argv[++i]);
+            }
         } else if (arg == "--dim") {
             const auto kv = parse_dim_override(require_arg(argc, argv, i, arg));
             opts.dynamic_dims[kv.first] = kv.second;

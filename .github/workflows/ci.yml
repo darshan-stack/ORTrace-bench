@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  engine_cpp:
+    name: C++ engine (build + tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download ONNX Runtime (Linux x64)
+        run: |
+          curl -L -o ort.tgz \
+            https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz
+          mkdir -p deps
+          tar -xzf ort.tgz -C deps
+
+      - name: Configure
+        run: cmake -S engine_cpp -B engine_cpp/build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build engine_cpp/build --config Release -j
+
+      - name: Test
+        run: ctest --test-dir engine_cpp/build --output-on-failure
+
+  quantizer_py:
+    name: Python quantizer (compile check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Syntax check all modules
+        run: python -m py_compile quantizer_py/*.py
+      - name: Install (with deps)
+        run: pip install -e quantizer_py
+
+  web_lab:
+    name: Web viewer (typecheck + static build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web_lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run gen-types
+      - run: npm run build

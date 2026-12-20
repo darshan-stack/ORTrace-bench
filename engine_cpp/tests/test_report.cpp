@@ -44,7 +44,8 @@ TEST(ReportTest, SerializesExactSchemaKeysAndAccuracyNull) {
     const nlohmann::json j = serialize_report(data);
 
     const std::set<std::string> expected_top = {
-        "schema_version", "timestamp_utc", "model", "runtime", "benchmark", "accuracy"};
+        "schema_version", "timestamp_utc", "model", "runtime", "benchmark",
+        "accuracy", "timeline", "provenance"};
     std::set<std::string> actual_top;
     for (auto it = j.begin(); it != j.end(); ++it) {
         actual_top.insert(it.key());
@@ -54,6 +55,7 @@ TEST(ReportTest, SerializesExactSchemaKeysAndAccuracyNull) {
     EXPECT_EQ(j.at("schema_version").get<std::string>(), "1.0.0");
     EXPECT_EQ(j.at("timestamp_utc").get<std::string>(), "2026-12-20T00:00:00Z");
     EXPECT_TRUE(j.at("accuracy").is_null());
+    EXPECT_TRUE(j.at("timeline").is_null());
 
     const auto& model = j.at("model");
     EXPECT_EQ(model.at("name").get<std::string>(), "mobilenetv2-12.onnx");
@@ -103,6 +105,49 @@ TEST(ReportTest, SerializesFallbackReasonWhenFallbackOccurred) {
     EXPECT_TRUE(j.at("runtime").at("fallback_occurred").get<bool>());
     EXPECT_EQ(j.at("runtime").at("fallback_reason").get<std::string>(),
               "CUDAExecutionProvider is unavailable.");
+}
+
+TEST(ReportTest, SerializesTimelineAndProvenanceWhenPresent) {
+    ReportData data = make_sample_report();
+    TimelineEvent ev;
+    ev.op_name = "MobilenetV2/Conv/Conv2D";
+    ev.op_type = "Conv";
+    ev.ep = "CPUExecutionProvider";
+    ev.start_us = 120.5;
+    ev.duration_us = 340.25;
+    ev.is_memcpy = false;
+    ev.input_shape = std::vector<int64_t>{1, 3, 224, 224};
+    data.timeline.push_back(ev);
+
+    ProvenanceReport prov;
+    prov.is_synthetic = true;
+    prov.notes = "synthetic inputs";
+    data.provenance = prov;
+
+    const nlohmann::json j = serialize_report(data);
+    ASSERT_TRUE(j.at("timeline").is_array());
+    EXPECT_EQ(j.at("timeline").size(), 1u);
+    const auto& t0 = j.at("timeline")[0];
+    EXPECT_EQ(t0.at("op_name").get<std::string>(), "MobilenetV2/Conv/Conv2D");
+    EXPECT_EQ(t0.at("op_type").get<std::string>(), "Conv");
+    EXPECT_EQ(t0.at("ep").get<std::string>(), "CPUExecutionProvider");
+    EXPECT_DOUBLE_EQ(t0.at("start_us").get<double>(), 120.5);
+    EXPECT_DOUBLE_EQ(t0.at("duration_us").get<double>(), 340.25);
+    EXPECT_FALSE(t0.at("is_memcpy").get<bool>());
+    EXPECT_TRUE(t0.at("input_shape").is_array());
+    EXPECT_TRUE(t0.at("output_shape").is_null());
+    EXPECT_EQ(t0.at("precision").get<std::string>(), "unknown");
+
+    EXPECT_TRUE(j.at("provenance").is_object());
+    EXPECT_TRUE(j.at("provenance").at("is_synthetic").get<bool>());
+    EXPECT_EQ(j.at("provenance").at("notes").get<std::string>(), "synthetic inputs");
+}
+
+TEST(ReportTest, TimelineNullWhenNoProfile) {
+    ReportData data = make_sample_report();
+    const nlohmann::json j = serialize_report(data);
+    EXPECT_TRUE(j.at("timeline").is_null());
+    EXPECT_TRUE(j.at("provenance").is_null());
 }
 
 TEST(ReportTest, WritesValidJsonFileCreatingParentDirs) {

@@ -1,0 +1,51 @@
+"""Merge quantization results into a C++ benchmark report JSON.
+
+Adds ``layers[]`` (per-layer SQNR/cosine/MSE) and
+``calibrationComparison[]`` (calibration method vs accuracy) into the report
+produced by ``ortrace_bench``.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+
+def merge_into_report(
+    report_path: str,
+    diagnosis: dict[str, Any],
+    calibration_comparison: list[dict[str, Any]],
+    output_path: str | None = None,
+) -> dict[str, Any]:
+    """Load a C++ report JSON, inject quantization fields, and write it back.
+
+    Returns the merged report dict. If `output_path` is None, overwrites
+    `report_path` in place.
+    """
+    with open(report_path, "r", encoding="utf-8") as fh:
+        report = json.load(fh)
+
+    report["layers"] = diagnosis.get("layers", [])
+    report["calibrationComparison"] = calibration_comparison
+
+    target = output_path or report_path
+    with open(target, "w", encoding="utf-8") as fh:
+        json.dump(report, fh, indent=2)
+        fh.write("\n")
+
+    return report
+
+
+def calibration_entry(
+    method: str,
+    sample_count: int,
+    accuracy: float | None,
+    avg_sqnr_db: float | None,
+) -> dict[str, Any]:
+    """Build a single calibrationComparison[] entry."""
+    return {
+        "method": method,
+        "sampleCount": sample_count,
+        "accuracy": accuracy,
+        "avgSqnrDb": avg_sqnr_db,
+    }
