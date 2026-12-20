@@ -314,10 +314,16 @@ samples:
 - [x] Verify unavailable-provider failure behavior
 - [x] Verify fallback only occurs when explicitly enabled
 - [x] Verify dynamic input dimensions require explicit configuration
+- [x] Validate a real report against `report.schema.json` in C++, Python, and TypeScript
+- [x] Run quantize → diagnose → heal → diff and save outputs under `docs/results/`
+- [x] Run build, ctest, and Python tests on Linux in CI
+- [ ] Verify CUDA / TensorRT / OpenVINO providers (no hardware in test environment)
+- [ ] Evaluate accuracy on a real dataset (`accuracy` is `null`)
+- [ ] Recover accuracy or speed via `heal` (heal did not change the model; see results)
 
-Each checked item is backed by local command output from Steps 4–5; CI
-verification is tracked in `.github/workflows/ci.yml`.
-See `docs/KNOWN-LIMITATIONS.md` for environment and tool limitations.
+Each checked item is backed by local command output from Steps 4–8 and green
+CI runs on Linux (`.github/workflows/ci.yml`). Unchecked items were not
+verified. See `docs/KNOWN-LIMITATIONS.md` for environment and tool limitations.
 
 ## Open-source contribution
 
@@ -349,8 +355,8 @@ The contributor image below is generated from the public GitHub repository and u
 - [x] Define schema-backed JSON reporting
 - [x] Add profiling timeline parsing and diff tool
 - [x] Add quantization diagnose/heal/merge and web viewer
-- [ ] Verify clean build and tests in CI
-- [ ] Publish reproducible CPU benchmark evidence
+- [x] Verify clean build and tests in CI
+- [x] Publish reproducible CPU benchmark evidence
 - [ ] Add provider-specific validation on supported hardware
 - [ ] Add benchmark history / regression comparison
 

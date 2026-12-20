@@ -1,26 +1,26 @@
 # Known limitations
 
-## Environment / verification limitations (this build)
+## Environment / verification limitations
 
-The project was assembled on Windows under a **Device Guard (WDAC/AppLocker)
-policy** that blocks unsigned executables and C-extension DLLs from user paths.
-Consequences:
+The original Windows/Device Guard environment notes are obsolete: the project
+was rebuilt and verified on Linux x64 (Ubuntu 22.04, Intel Celeron N4020,
+2 cores, g++ 11.4.0, ONNX Runtime 1.20.1 C++ SDK, Python 3.12 + onnxruntime
+1.32.0). Build, ctest, Python tests, and CI all pass on that machine.
 
-- **C++**: `ortrace_bench.exe`, `ortrace_diff.exe`, `ortrace_tests.exe` compile
-  and link cleanly (verified with CMake + MinGW-w64 GCC), but the binaries
-  could not be executed, so the GoogleTest suite was not run and no real
-  MobileNetV2 run was produced here.
-- **Python**: the `quantizer_py` modules pass `py_compile`, but
-  `onnxruntime`/`numpy` could not be imported (their `.pyd`/DLLs are blocked)
-  and `pip` cannot reach PyPI (the `_ssl` extension is blocked). The
-  quantization commands were therefore not executed.
-- **Web**: `npm run build` succeeded (Next.js static export to `web_lab/out/`)
-  and TypeScript type-checking passed. The viewer was not exercised in a
-  browser against a real report in this environment.
+Still not verified:
 
-These are environment restrictions, not code issues. Re-run on a normal
-machine to get real numbers; do not quote any figure that was not produced by
-a real run.
+- **GPU providers**: no CUDA, TensorRT, or OpenVINO hardware/runtime was
+  available. Only the CPU execution provider was exercised. Unavailable-
+  provider failure and `--allow-fallback` behavior are covered by tests.
+- **Accuracy**: no evaluation dataset was supplied, so `accuracy` remains
+  `null` and quantization accuracy impact is unmeasured.
+- **Healing**: `diagnose` currently compares final model outputs only
+  (`output_0`), which is not a graph node, so `heal` excluded nothing and
+  produced an identical model. Real per-node diagnosis is future work.
+- **Benchmark stability**: the 2-core test machine showed high run-to-run
+  variance (p50 CV 57.5%); single-run speed-up numbers are indicative only.
+- **Web viewer**: verified by typecheck and static build, not exercised in a
+  browser against a real report.
 
 ## Tool limitations (by design)
 
