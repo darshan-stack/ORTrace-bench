@@ -16,6 +16,6 @@ dependencies = [
 [project.scripts]
 ortrace-quantize = "quantizer_py.cli:main"
 
-[tool.setuptools.packages.find]
-where = ["."]
-include = ["quantizer_py*"]
+[tool.setuptools]
+packages = ["quantizer_py"]
+package-dir = { "quantizer_py" = "." }
