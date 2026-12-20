@@ -1,0 +1,20 @@
+{
+  "sample_count": 100,
+  "sensitivity_threshold_db": 30.0,
+  "sensitive_node_count": 1,
+  "total_node_count": 1,
+  "avg_sqnr_db": 11.38571702936047,
+  "layers": [
+    {
+      "name": "output_0",
+      "op_type": "unknown",
+      "sqnr_db": 11.38571702936047,
+      "cosine_sim": 0.9646050368193139,
+      "mse": 0.2753483358603674,
+      "min_val": -6.962092399597168,
+      "max_val": 7.355113983154297,
+      "sensitive": true,
+      "threshold_used": 30.0
+    }
+  ]
+}

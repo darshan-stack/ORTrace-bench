@@ -1,0 +1,13 @@
+ortrace diff
+  before: docs/results/mobilenetv2_cpu_run1.json
+  after:  docs/results/mobilenetv2_healed_cpu.json
+
+Metric            | Before   | After    | Delta    | %Change  | Note
+------------------|----------|----------|----------|----------|----------------------------------------
+mean (ms)         |   95.148 |   82.757 |  -12.390 |  -13.02%
+p50 (ms)          |   61.096 |   46.554 |  -14.542 |          | 
+p95 (ms)          |  209.512 |  269.645 |   60.133 |          | 
+p99 (ms)          |  279.187 |  308.956 |   29.769 |          | 
+throughput (inf/s)|   10.510 |   12.084 |    1.574 |          | 
+
+HTML timeline diff written to: docs/results/diff_fp32_vs_healed.html

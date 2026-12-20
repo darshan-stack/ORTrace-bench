@@ -1,0 +1,10 @@
+{
+  "algorithm": "MinMax",
+  "weight_type": "QInt8",
+  "activation_type": "QInt8",
+  "calibration_sample_count": 100,
+  "nodes_to_exclude": [],
+  "op_types_to_quantize": null,
+  "format": "QDQ",
+  "output_model": "docs/results/mobilenetv2_int8.onnx"
+}

@@ -1,0 +1,3 @@
+Error: Reports are not comparable. Refusing to diff unless --force is given.
+  - model differs: before='mobilenetv2-12.onnx', after='mobilenetv2_int8.onnx'
+

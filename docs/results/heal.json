@@ -1,0 +1,22 @@
+{
+  "heal_config": {
+    "nodes_excluded": [
+      "output_0"
+    ],
+    "excluded_count": 1,
+    "algorithm": "MinMax",
+    "calibration_sample_count": 100
+  },
+  "before": {
+    "sensitive_node_count": 1,
+    "total_node_count": 1,
+    "avg_sqnr_db": 11.38571702936047
+  },
+  "after": {
+    "sensitive_node_count": 1,
+    "total_node_count": 1,
+    "avg_sqnr_db": 11.38571702936047
+  },
+  "accuracy_recovered": false,
+  "healed_model": "docs/results/mobilenetv2_healed.onnx"
+}

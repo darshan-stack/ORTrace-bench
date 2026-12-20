@@ -276,6 +276,26 @@ noise as inconclusive.
 Accuracy is `null` (no eval dataset was run; inputs are RNG-generated from
 model metadata and `provenance.is_synthetic` is `true`; latency is real).
 
+## Quantization doctor results (MobileNetV2)
+
+Full commands and output notes are in `docs/results/quantization.md`. Python
+3.12 venv with ONNX Runtime 1.32.0, QDQ MinMax, 100 synthetic calibration
+samples:
+
+- `quantize`: `mobilenetv2_int8.onnx` (3.5 MB vs 14 MB FP32).
+- `diagnose`: only the final output tensor is compared (1 entry, `output_0`,
+  op type `unknown`): SQNR 11.386 dB, cosine 0.9646, MSE 0.2753, sensitive at
+  30 dB threshold.
+- `heal`: excluded `output_0` (not a real graph node), so the healed model is
+  byte-identical to the quantized model. SQNR remains 11.386 dB and
+  `accuracy_recovered` is `false`.
+- `ortrace_diff` FP32 run 1 vs INT8 (with `--force`, since file names differ):
+  mean 95.148 → 50.976 ms (-46.42%), p50 61.096 → 39.681 ms, throughput
+  10.510 → 19.617 inf/s. Treat as indicative — single quantized run on a noisy
+  2-core CPU.
+- `accuracy` is `null`: no evaluation dataset exists; calibration inputs are
+  seeded uniform noise, not real data.
+
 ## Validation checklist
 
 - [x] Configure and build from a clean environment
