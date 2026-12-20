@@ -252,19 +252,44 @@ Provider support depends on the ONNX Runtime build and installed provider
 libraries. CUDA, TensorRT and OpenVINO have not been verified on hardware here;
 only CPU is verified.
 
+## Benchmark results (CPU, real run)
+
+MobileNetV2 (`mobilenetv2-12.onnx`, batch 1, 20 warmup / 100 timed runs,
+`--threads 2`, ORT 1.20.1, `CPUExecutionProvider`) on Intel Celeron N4020,
+Ubuntu 22.04.5. Reports and environment details are in `docs/results/`.
+All numbers below are read from those report files.
+
+| Run | p50 (ms) | p95 (ms) | p99 (ms) | mean (ms) | throughput (inf/s) |
+|---|---|---|---|---|---|
+| 1 (`mobilenetv2_cpu_run1.json`) | 61.096 | 209.512 | 279.187 | 95.148 | 10.510 |
+| 2 (`mobilenetv2_cpu_run2.json`) | 150.678 | 338.443 | 420.110 | 164.155 | 6.092 |
+| 3 (`mobilenetv2_cpu_run3.json`) | 59.967 | 240.477 | 300.214 | 92.482 | 10.813 |
+
+Run-to-run variation (absolute values): p50 ranges 59.967–150.678 ms
+(CV 57.5%), p95 ranges 209.512–338.443 ms (CV 25.6%), p99 ranges
+279.187–420.110 ms (CV 22.8%), mean ranges 92.482–164.155 ms (CV 34.7%),
+throughput ranges 6.092–10.813 inf/s (CV 28.9%). The spread is large — the
+machine is a 2-core low-power CPU (likely shared/virtualized) and run 2 was
+an outlier across every statistic. Treat single-run deltas smaller than this
+noise as inconclusive.
+
+Accuracy is `null` (no eval dataset was run; inputs are RNG-generated from
+model metadata and `provenance.is_synthetic` is `true`; latency is real).
+
 ## Validation checklist
 
-- [ ] Configure and build from a clean environment
-- [ ] Run GoogleTest suite successfully
-- [ ] Verify nearest-rank percentile edge cases
-- [ ] Verify JSON serialization and schema validation
-- [ ] Run a real MobileNetV2 CPU benchmark
-- [ ] Confirm the actual execution provider in the report
-- [ ] Verify unavailable-provider failure behavior
-- [ ] Verify fallback only occurs when explicitly enabled
-- [ ] Verify dynamic input dimensions require explicit configuration
+- [x] Configure and build from a clean environment
+- [x] Run GoogleTest suite successfully
+- [x] Verify nearest-rank percentile edge cases
+- [x] Verify JSON serialization and schema validation
+- [x] Run a real MobileNetV2 CPU benchmark
+- [x] Confirm the actual execution provider in the report
+- [x] Verify unavailable-provider failure behavior
+- [x] Verify fallback only occurs when explicitly enabled
+- [x] Verify dynamic input dimensions require explicit configuration
 
-Only mark an item complete when its command output or CI evidence is available.
+Each checked item is backed by local command output from Steps 4–5; CI
+verification is tracked in `.github/workflows/ci.yml`.
 See `docs/KNOWN-LIMITATIONS.md` for environment and tool limitations.
 
 ## Open-source contribution
