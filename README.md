@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # ortrace
 
 Show where ONNX Runtime inference time and quantization accuracy are lost, and
