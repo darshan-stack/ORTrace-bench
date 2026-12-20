@@ -1,5 +1,7 @@
 # ORTrace Bench
 
+[![CI](https://github.com/darshan-stack/ORTrace-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/darshan-stack/ORTrace-bench/actions/workflows/ci.yml)
+
 Show where ONNX Runtime inference time and quantization accuracy are lost, and
 compare two runs (before/after).
 
