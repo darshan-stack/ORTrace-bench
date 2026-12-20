@@ -4,7 +4,7 @@ Commands:
   quantize  - static PTQ to QDQ (MinMax/Entropy/Percentile)
   diagnose  - per-layer SQNR / cosine / MSE between FP32 and QDQ
   heal      - exclude sensitive nodes and re-quantize
-  merge     - inject layers[] and calibrationComparison[] into a C++ report
+  merge     - inject layers[] and calibration_comparison[] into a C++ report
 """
 
 from __future__ import annotations
