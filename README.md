@@ -133,7 +133,8 @@ delta) and can write a self-contained HTML timeline diff (no CDN).
 ### 3. Quantization doctor (Python 3.11+)
 
 ```bash
-pip install -e quantizer_py
+pip install -r requirements.lock
+pip install --no-deps -e quantizer_py
 ortrace-quantize quantize model.onnx model.int8.onnx \
   --algorithm MinMax --calibration-samples 100
 ortrace-quantize diagnose model.onnx model.int8.onnx --threshold 30
@@ -241,9 +242,10 @@ inputs were RNG-generated from metadata).
 | ONNX Runtime (C++ SDK) | 1.20.1 (downloaded by CI) | MIT |
 | nlohmann/json | 3.12.0 (FetchContent) | MIT |
 | GoogleTest | 1.18.0 (FetchContent) | BSD-3-Clause |
-| onnxruntime (Python) | see `quantizer_py/pyproject.toml` | MIT |
-| onnx (Python) | see `quantizer_py/pyproject.toml` | Apache-2.0 |
-| numpy (Python) | see `quantizer_py/pyproject.toml` | BSD-3-Clause |
+| onnxruntime (Python) | 1.32.0 (pinned in `requirements.lock`) | MIT |
+| onnx (Python) | 1.24.0 (pinned in `requirements.lock`) | Apache-2.0 |
+| numpy (Python) | 2.5.5 (pinned in `requirements.lock`) | BSD-3-Clause |
+| jsonschema (Python, tests) | 4.26.0 (pinned in `requirements.lock`) | MIT |
 | Next.js | 16.5.3 | MIT |
 | React | 19.3.1 | MIT |
 | Tailwind CSS | 4.3.5 | MIT |

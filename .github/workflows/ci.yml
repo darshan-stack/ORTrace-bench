@@ -7,14 +7,21 @@ on:
 
 jobs:
   engine_cpp:
-    name: C++ engine (build + tests)
+    name: C++ engine (build + ctest)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download ONNX Runtime (Linux x64)
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned Python test dependencies
+        run: python -m pip install -r requirements.lock
+
+      - name: Download ONNX Runtime (Linux x64, 1.20.1)
         run: |
-          curl -L -o ort.tgz \
+          curl -fsSL -o ort.tgz \
             https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz
           mkdir -p deps
           tar -xzf ort.tgz -C deps
@@ -23,23 +30,31 @@ jobs:
         run: cmake -S engine_cpp -B engine_cpp/build -DCMAKE_BUILD_TYPE=Release
 
       - name: Build
-        run: cmake --build engine_cpp/build --config Release -j
+        run: cmake --build engine_cpp/build --config Release -j2
 
-      - name: Test
+      - name: Test (GoogleTest, integration, schema validation)
         run: ctest --test-dir engine_cpp/build --output-on-failure
 
   quantizer_py:
-    name: Python quantizer (compile check)
+    name: Python quantizer (install + tests)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+
+      - name: Install pinned dependencies and package
+        run: |
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps -e quantizer_py
+
       - name: Syntax check all modules
         run: python -m py_compile quantizer_py/*.py
-      - name: Install (with deps)
-        run: pip install -e quantizer_py
+
+      - name: Python tests
+        run: python -m unittest discover -s tests/python -p "test_quantizer.py" -v
 
   web_lab:
     name: Web viewer (typecheck + static build)
@@ -52,6 +67,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: npm install
+      - run: npm ci
       - run: npm run gen-types
       - run: npm run build

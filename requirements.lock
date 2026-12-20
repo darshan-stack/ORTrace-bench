@@ -1,0 +1,16 @@
+# Exact Python dependency pins for quantizer_py and tests (Python 3.12).
+# Install: python -m pip install -r requirements.lock
+#          python -m pip install --no-deps -e quantizer_py
+attrs==26.1.0
+flatbuffers==26.12.11
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+ml-dtypes==0.7.0
+numpy==2.5.5
+onnx==1.24.0
+onnxruntime==1.32.0
+packaging==26.4
+protobuf==7.37.1
+referencing==0.37.0
+rpds-py==2026.9.1
+typing-extensions==4.16.0
