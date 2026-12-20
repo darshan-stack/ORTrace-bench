@@ -136,11 +136,14 @@ enable_testing()
 add_executable(ortrace_tests
     tests/test_stats.cpp
     tests/test_report.cpp
+    tests/test_schema.cpp
     tests/test_trace_parser.cpp
     src/trace_parser.cpp
 )
 target_compile_definitions(ortrace_tests PRIVATE
     ORTRACE_TEST_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures"
+    ORTRACE_SCHEMA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../schema/report.schema.json"
+    ORTRACE_SAMPLE_REPORT_PATH="${CMAKE_CURRENT_SOURCE_DIR}/../docs/results/mobilenetv2_cpu_run1.json"
 )
 target_link_libraries(ortrace_tests PRIVATE ortrace_core GTest::gtest_main)
 
