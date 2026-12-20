@@ -78,7 +78,7 @@ def quantize_model(
         quant_format=QuantFormat.QDQ,
         weight_type=q_weight,
         activation_type=q_activation,
-        calibration_method=calib_method,
+        calibrate_method=calib_method,
         nodes_to_exclude=cfg.nodes_to_exclude or None,
         op_types_to_quantize=cfg.op_types_to_quantize,
         extra_options=cfg.extra_options or None,
