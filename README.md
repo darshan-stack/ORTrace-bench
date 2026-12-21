@@ -43,8 +43,9 @@ baseline -> quantize -> diagnose -> heal -> re-benchmark -> diff
 5. **Re-benchmark** — `ortrace_bench` on the quantized/healed model → `report.after.json`.
 6. **Diff** — `ortrace_diff` compares before/after latency and refuses mismatched runs unless `--force`.
 
-Accuracy is `null` in the benchmark report unless a user-supplied eval set is
-measured; no default accuracy number is invented.
+Accuracy is `null` in a raw benchmark report; it is populated only when a
+held-out labeled dataset is evaluated (the MobileNetV2 run below uses
+Imagenette val, 500 images). No default accuracy number is invented.
 
 ## How this differs from `onnxruntime_perf_test` and `trtexec`
 
@@ -136,20 +137,38 @@ delta) and can write a self-contained HTML timeline diff (no CDN).
 
 ### 3. Quantization doctor (Python 3.11+)
 
+Requires Python 3.11+, ONNX Runtime (pinned in `requirements.lock`), and the
+system `ffmpeg` binary for real-image calibration/accuracy (no Python image
+library is installed). The dataset is expected in Imagenette layout
+(`<dir>/train/<synset>/*`, `<dir>/val/<synset>/*`).
+
 ```bash
 pip install -r requirements.lock
 pip install --no-deps -e quantizer_py
-ortrace-quantize quantize model.onnx model.int8.onnx \
-  --algorithm MinMax --calibration-samples 100
-ortrace-quantize diagnose model.onnx model.int8.onnx --threshold 30
-ortrace-quantize heal model.onnx model.int8.onnx model.healed.onnx --threshold 30
-ortrace-quantize merge report.json diagnosis.json --output report.quant.json
+
+# Real-image calibration (default --calibration-source images; requires --images-dir)
+ortrace-quantize quantize model.onnx model.int8.onnx --algorithm MinMax \
+  --images-dir <imagenette-dir> --calibration-samples 100
+ortrace-quantize diagnose model.onnx model.int8.onnx --threshold 30 \
+  --images-dir <imagenette-dir> --calibration-samples 100
+ortrace-quantize heal model.onnx model.int8.onnx model.healed.onnx --threshold 30 \
+  --images-dir <imagenette-dir> --calibration-samples 100
+ortrace-quantize evaluate model.onnx --images-dir <imagenette-dir> \
+  --split val --samples 500 --output accuracy.json
+ortrace-quantize compare-calibration model.onnx --images-dir <imagenette-dir> \
+  --calibration-samples 10 --eval-samples 500 --work-dir . \
+  --output calibration_comparison.json --details calibration_details.json
+ortrace-quantize merge report.json diagnosis.json --accuracy accuracy.json \
+  --calibration-comparison calibration_comparison.json --output report.quant.json
 ```
 
-Shared flags: `--calibration-samples`, `--algorithm MinMax|Entropy|Percentile`,
-`--weight-type QInt8|QUInt8`, `--activation-type QInt8|QUInt8`,
-`--exclude-node <name>` (repeatable), `--op-types ...`,
-`--threshold <db>`. See `quantizer_py/README.md`.
+`--calibration-source synthetic` keeps the old RNG-noise calibration for
+offline/smoke use. Shared flags: `--calibration-samples`,
+`--calibration-source images|synthetic`, `--images-dir`, `--images-split`,
+`--algorithm MinMax|Entropy|Percentile`, `--weight-type QInt8|QUInt8`,
+`--activation-type QInt8|QUInt8`, `--exclude-node <name>` (repeatable),
+`--op-types ...`, `--threshold <db>`. `evaluate` recomputes Top-1 on held-out
+images with a Wilson 95% confidence interval. See `quantizer_py/README.md`.
 
 ### 4. Web viewer
 
@@ -163,6 +182,18 @@ npx serve out        # or open web_lab/out/index.html
 Client-side only: drop one report for KPIs/timeline/layers, or two for diff.
 No upload. A visible SYNTHETIC banner appears when `provenance.is_synthetic`
 is true. No sample data is shipped.
+
+Browser smoke test (Playwright 1.65.1, Apache-2.0 devDependency):
+
+```bash
+npx playwright install chromium    # once; CI uses --with-deps
+npm run build && npm run test:browser
+```
+
+It serves `out/`, drops `docs/results/web_viewer_smoke_report.json` (real
+profiled report merged with 408 timeline events and 63 diagnosed layers),
+asserts the KPI cards, timeline SVG rects and layer table/SQNR bar chart
+render, and saves `docs/results/web_viewer_smoke.png`.
 
 ## Report schema (v1.0.0)
 
@@ -254,6 +285,8 @@ inputs were RNG-generated from metadata).
 | React | 19.3.1 | MIT |
 | Tailwind CSS | 4.3.5 | MIT |
 | ajv (Node, tests) | 8.17.1 (exact in `web_lab/package.json`) | MIT |
+| Playwright (Node, browser smoke test) | 1.65.1 (exact in `web_lab/package.json`) | Apache-2.0 |
+| ffmpeg (system binary, image decode) | system-installed (not a package dependency) | LGPL/GPL per build |
 
 Provider support depends on the ONNX Runtime build and installed provider
 libraries. CUDA, TensorRT and OpenVINO have not been verified on hardware here;
@@ -302,44 +335,98 @@ below.
 
 ## Quantization doctor results (MobileNetV2)
 
-Full commands and output notes are in `docs/results/quantization.md`. Python
-3.12 venv with ONNX Runtime 1.32.0, QDQ MinMax, 100 synthetic calibration
-samples:
+Full commands, caveats and raw files are in `docs/results/quantization.md`,
+`quantize.json`, `diagnose.json`, `heal.json`, `accuracy_*.json`,
+`calibration_comparison*.json`. Python 3.12 venv, ONNX Runtime 1.32.0 (same
+version as the C++ engine), QDQ MinMax with **100 real Imagenette train
+images** (`--calibration-source images`); held-out accuracy on **500
+Imagenette val images** (50 per class; 10-class restricted top-1).
 
-- `quantize`: `mobilenetv2_int8.onnx` (3.5 MB vs 14 MB FP32).
-- `diagnose`: only the final output tensor is compared (1 entry, `output_0`,
-  op type `unknown`): SQNR 11.386 dB, cosine 0.9646, MSE 0.2753, sensitive at
-  30 dB threshold.
-- `heal`: excluded `output_0` (not a real graph node), so the healed model is
-  byte-identical to the quantized model. SQNR remains 11.386 dB and
-  `accuracy_recovered` is `false`.
-- Speed (5×200-run medians above): FP32 mean 41.447 ms (CV 7.42%) vs INT8
-  47.894 ms (CV 10.60%) — INT8 is 15.6% slower on this CPU; the earlier
-  single-run FP32→INT8 speedup claim is withdrawn (see benchmark section).
-- `accuracy` is `null`: no evaluation dataset exists; calibration inputs are
-  seeded uniform noise, not real data.
+**Accuracy (Wilson 95% CI):**
+
+| Model | Correct / samples | Top-1 | Wilson 95% CI | File |
+|---|---|---|---|---|
+| FP32 | 497 / 500 | 0.994 | [0.9825, 0.9980] | `accuracy_fp32.json` |
+| INT8 QDQ MinMax (100 calib) | 496 / 500 | 0.992 | [0.9796, 0.9969] | `accuracy_int8.json` |
+| Healed (62 nodes excluded) | 498 / 500 | 0.996 | [0.9855, 0.9989] | `accuracy_healed.json` |
+
+The three intervals overlap and differ by 1–2 images out of 500: on this
+held-out set the accuracy impact of quantization and healing is not
+distinguishable from FP32. This is a 10-class restricted top-1 on Imagenette,
+not full ImageNet-1k top-1.
+
+- **Quantize** (`quantize.json`): `mobilenetv2_int8.onnx` 3,596,026 bytes
+  (SHA-256 `f181e214…81f3`) vs 13,964,571 bytes FP32.
+- **Diagnose** (`diagnose.json`): per-node comparison of 63 real graph nodes
+  by name (52 Conv, 10 Add, 1 Gemm; node outputs added to both FP32 and INT8
+  graphs, same 100 real calibration inputs), reporting SQNR dB, cosine, MSE,
+  min/max per node. Threshold 30 dB. **62 of 63 nodes sensitive** (only
+  `Conv_0` at 38.08 dB passes); average SQNR 13.345 dB, range 6.73–38.08 dB;
+  worst `Conv_94` 6.73, `Conv_95` 6.87, `Conv_71` 9.83, `Conv_65` 9.98,
+  `Conv_54` 10.20 dB.
+- **Heal** (`heal.json`): passes the 62 flagged node names to
+  `quantize_static(nodes_to_exclude=...)` and writes a different file:
+  `mobilenetv2_healed.onnx` 13,967,981 bytes (SHA-256 `30acad41…fe85`, hash
+  differs from INT8). Average SQNR 13.345 → 22.104 dB, but 61/63 nodes are
+  still below 30 dB and `accuracy_recovered` is `false`. The exclusion list
+  is recorded in `heal.json` → `heal_config.nodes_excluded`.
+- **Why healing is close to full dequantization:** per-node SQNR is cumulative
+  downstream, so the 30 dB threshold flags almost every diagnosed node (62/63).
+  The healed model is back to ~FP32 size (13.97 MB vs 3.6 MB) and only
+  `Conv_0` remains quantized among diagnosed nodes. It gained +2 correct
+  images over FP32 (498 vs 497/500) while INT8 was 1 image below (496/500) —
+  all within the same confidence interval.
+- **Calibration comparison**
+  (`calibration_comparison.json`, 10 real calibration images, 500 val):
+
+  | Method | Calib samples | Accuracy | Avg SQNR (dB) |
+  |---|---|---|---|
+  | MinMax | 10 | 0.988 (494/500) | 13.497 |
+  | Entropy | 10 | 0.988 (494/500) | 13.497 |
+  | Percentile | 10 | 0.988 (494/500) | 12.348 |
+
+  MinMax and Entropy produced byte-identical models at 10 images. Only 10
+  images were used because ORT's `HistogramCalibrater` buffered all samples'
+  outputs and the process was OOM-killed at 100 real images on this 3.4 GB
+  machine (`calibration_oom.log`); the comparison is therefore at equal small
+  sample size, not directly comparable to the 100-image INT8 row above.
+- **Speed (5×200-run medians, benchmark section above):** FP32 mean 41.447 ms
+  (CV 7.42%) vs INT8 47.894 ms (CV 10.60%) — INT8 is 15.55% **slower** on this
+  CPU; HEALED 39.802 ms (CV 4.99%) is within run-to-run noise of FP32. The
+  earlier single-run 100-run comparison that showed INT8 faster is withdrawn.
+- **Accuracy provenance:** `provenance.is_synthetic` stays `true` in the
+  merged report because benchmark latency inputs are RNG-generated; the
+  `provenance.notes` field records that calibration and accuracy used real
+  Imagenette images. Raw benchmark reports keep `accuracy: null`.
 
 ## Validation checklist
 
 - [x] Configure and build from a clean environment
-- [x] Run GoogleTest suite successfully
+- [x] Run GoogleTest suite successfully (30 tests)
 - [x] Verify nearest-rank percentile edge cases
 - [x] Verify JSON serialization and schema validation
-- [x] Run a real MobileNetV2 CPU benchmark
+- [x] Run a real MobileNetV2 CPU benchmark (5 × 200 timed runs per model, median and CV recorded)
 - [x] Confirm the actual execution provider in the report
 - [x] Verify unavailable-provider failure behavior
 - [x] Verify fallback only occurs when explicitly enabled
 - [x] Verify dynamic input dimensions require explicit configuration
 - [x] Validate a real report against `report.schema.json` in C++, Python, and TypeScript
+- [x] Guard the C++ subset schema validator against unsupported schema keywords (`docs/SCHEMA-VALIDATOR.md`)
 - [x] Run quantize → diagnose → heal → diff and save outputs under `docs/results/`
-- [x] Run build, ctest, and Python tests on Linux in CI
+- [x] Report per-node SQNR / cosine / MSE diagnostics (63 MobileNetV2 nodes)
+- [x] Verify heal passes flagged node names to `nodes_to_exclude` and writes a model with a different hash (`tests/python/test_heal.py`)
+- [x] Evaluate FP32 / INT8 / healed accuracy on 500 held-out Imagenette images with Wilson 95% CI
+- [x] Compare MinMax / Entropy / Percentile calibration (10 calibration images; OOM caveat documented)
+- [x] Build the C++ engine and Python quantizer against the same ONNX Runtime version (1.32.0)
+- [x] Verify the web viewer renders KPI, timeline and layer chart in a headless Chromium smoke test (Playwright)
+- [x] Run build, ctest, Python tests, and web tests on Linux in CI (run 50776273854 green)
 - [ ] Verify CUDA / TensorRT / OpenVINO providers (no hardware in test environment)
-- [ ] Evaluate accuracy on a real dataset (`accuracy` is `null`)
-- [ ] Recover accuracy or speed via `heal` (heal did not change the model; see results)
+- [ ] Recover accuracy or speed selectively via `heal` (heal excluded 62/63 nodes — near-full dequantization; avg SQNR 13.345 → 22.104 dB still below 30 dB, no speed gain beyond run-to-run noise)
 
-Each checked item is backed by local command output from Steps 4–8 and green
-CI runs on Linux (`.github/workflows/ci.yml`). Unchecked items were not
-verified. See `docs/KNOWN-LIMITATIONS.md` for environment and tool limitations.
+Each checked item is backed by local command output saved under `docs/results/`
+and green CI runs on Linux (`.github/workflows/ci.yml`). Unchecked items were
+not verified. See `docs/KNOWN-LIMITATIONS.md` for environment and tool
+limitations.
 
 ## Open-source contribution
 

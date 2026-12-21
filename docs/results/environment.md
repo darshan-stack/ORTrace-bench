@@ -1,5 +1,9 @@
 # Benchmark environment
 
+> Historical baseline (3 × 100 runs, ORT 1.20.1). Superseded by the 5 × 200-run
+> ORT 1.32.0 measurements in `benchmark_environment.txt` and
+> `stable_benchmarks_summary.json`.
+
 Date: 2026-12-20 (UTC)
 
 | Field | Value |
