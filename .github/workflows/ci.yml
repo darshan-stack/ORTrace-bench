@@ -19,10 +19,10 @@ jobs:
       - name: Install pinned Python test dependencies
         run: python -m pip install -r requirements.lock
 
-      - name: Download ONNX Runtime (Linux x64, 1.20.1)
+      - name: Download ONNX Runtime (Linux x64, 1.32.0)
         run: |
           curl -fsSL -o ort.tgz \
-            https://github.com/microsoft/onnxruntime/releases/download/v1.20.1/onnxruntime-linux-x64-1.20.1.tgz
+            https://github.com/microsoft/onnxruntime/releases/download/v1.32.0/onnxruntime-linux-x64-1.32.0.tgz
           mkdir -p deps
           tar -xzf ort.tgz -C deps
 
