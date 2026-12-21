@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -21,6 +22,10 @@ struct DiffOptions {
     std::string after_path;
     bool force = false;
     std::string export_html;
+    bool has_before_cv = false;
+    bool has_after_cv = false;
+    double before_cv = 0.0;  // run-to-run CV in percent
+    double after_cv = 0.0;
 };
 
 json load_report(const std::string& path);
@@ -277,6 +282,10 @@ DiffOptions parse_diff_cli(int argc, char** argv) {
                          "\nOptions:\n"
                          "  --force     Diff even if model/ORT/EP differ\n"
                          "  --html <path>  Write self-contained HTML timeline diff\n"
+                         "  --before-cv <percent>  Run-to-run CV (%) measured across repeated\n"
+                         "                         before runs; warns if |delta| < max CV\n"
+                         "  --after-cv <percent>   Run-to-run CV (%) measured across repeated\n"
+                         "                         after runs\n"
                          "  (text table is printed to stdout by default)\n";
             std::exit(0);
         } else if (arg == "--force") {
@@ -286,6 +295,24 @@ DiffOptions parse_diff_cli(int argc, char** argv) {
                 throw std::invalid_argument("Missing value for: " + arg);
             }
             opts.export_html = argv[++i];
+        } else if (arg == "--before-cv" || arg == "--after-cv") {
+            if (i + 1 >= argc) {
+                throw std::invalid_argument("Missing value for: " + arg);
+            }
+            char* end = nullptr;
+            const double value = std::strtod(argv[++i], &end);
+            if (end == argv[i] || *end != '\0' || !std::isfinite(value) ||
+                value < 0.0) {
+                throw std::invalid_argument("Invalid non-negative percentage for " +
+                                            arg + ": " + argv[i]);
+            }
+            if (arg == "--before-cv") {
+                opts.has_before_cv = true;
+                opts.before_cv = value;
+            } else {
+                opts.has_after_cv = true;
+                opts.after_cv = value;
+            }
         } else if (arg[0] != '-') {
             if (opts.before_path.empty()) {
                 opts.before_path = arg;
@@ -366,7 +393,34 @@ int main(int argc, char** argv) {
              << fmt_ms(jnum(a_bench, "throughput_ips", 0.0) -
                        jnum(b_bench, "throughput_ips", 0.0)) << " |          | \n";
 
+        const bool has_cv = opts.has_before_cv || opts.has_after_cv;
+        const double max_cv = std::max(opts.has_before_cv ? opts.before_cv : 0.0,
+                                       opts.has_after_cv ? opts.after_cv : 0.0);
+        if (has_cv) {
+            text << "run-to-run CV (%) | ";
+            if (opts.has_before_cv) {
+                text << std::setw(8) << fmt_pct(opts.before_cv);
+            } else {
+                text << std::setw(8) << "n/a";
+            }
+            text << " | ";
+            if (opts.has_after_cv) {
+                text << std::setw(8) << fmt_pct(opts.after_cv);
+            } else {
+                text << std::setw(8) << "n/a";
+            }
+            text << " | " << std::setw(8) << "-" << " | " << std::setw(8) << "-"
+                 << " | measured across repeated separate runs\n";
+        }
+
         std::cout << text.str();
+        if (has_cv && max_cv > 0.0 && std::abs(mean_pct) < max_cv) {
+            std::cout << std::fixed << std::setprecision(2)
+                      << "WARNING: mean delta " << fmt_pct(mean_pct)
+                      << " is smaller than run-to-run variation (max CV "
+                      << fmt_pct(max_cv)
+                      << "); treat as within run-to-run noise.\n";
+        }
 
         if (!opts.export_html.empty()) {
             const std::string html = ortrace::build_html_diff(before, after);

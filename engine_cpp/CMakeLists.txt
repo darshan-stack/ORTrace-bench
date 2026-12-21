@@ -193,4 +193,11 @@ if(Python3_Interpreter_FOUND)
             --schema "${CMAKE_CURRENT_SOURCE_DIR}/../schema/report.schema.json"
             --model "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/tiny_static.onnx"
     )
+    add_test(NAME DiffCvWarning
+        COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../tests/python/test_diff_warning.py"
+            --diff "$<TARGET_FILE:ortrace_diff>"
+            --before "${CMAKE_CURRENT_SOURCE_DIR}/../docs/results/mobilenetv2_cpu_run1.json"
+            --after "${CMAKE_CURRENT_SOURCE_DIR}/../docs/results/mobilenetv2_cpu_run2.json"
+    )
 endif()
