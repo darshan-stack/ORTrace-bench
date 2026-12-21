@@ -111,23 +111,31 @@ def cmd_heal(args: argparse.Namespace) -> int:
         print(
             json.dumps(
                 {
-                    "message": "No sensitive nodes found; nothing to heal.",
+                    "error": "No sensitive nodes flagged at threshold "
+                    f"{args.threshold}; refusing to heal (the output would "
+                    "be a duplicate of the input QDQ model).",
                     "sensitive_node_count": 0,
+                    "sensitivity_threshold_db": args.threshold,
+                    "total_node_count": diagnosis.get("total_node_count", 0),
                 },
                 indent=2,
             )
         )
-        return 0
+        return 1
 
-    result = heal_model(
-        fp32_model_path=args.model,
-        qdq_model_path=args.qdq_model,
-        calibrated_qdq_path=args.output,
-        calibration_data_reader=reader,
-        sensitive_nodes=sensitive,
-        sensitivity_threshold_db=args.threshold,
-        op_types=args.op_types or None,
-    )
+    try:
+        result = heal_model(
+            fp32_model_path=args.model,
+            qdq_model_path=args.qdq_model,
+            calibrated_qdq_path=args.output,
+            calibration_data_reader=reader,
+            sensitive_nodes=sensitive,
+            sensitivity_threshold_db=args.threshold,
+            op_types=args.op_types or None,
+        )
+    except (ValueError, RuntimeError) as exc:
+        print(json.dumps({"error": str(exc)}, indent=2))
+        return 1
     print(json.dumps(result, indent=2))
     return 0
 

@@ -1,85 +1,75 @@
 # Quantization doctor run (MobileNetV2)
 
-Date: 2026-12-20 (UTC)
+Date: 2026-12-21 (UTC)
 
 Environment: Python 3.12.16 virtualenv (`.venv`, created with `uv`),
 `ortrace-quantizer` from this repo, Python `onnxruntime` 1.32.0, `onnx` 1.24.0,
-`numpy` 2.5.5. The FP32 and quantized models were benchmarked with the C++
-`ortrace_bench` linked against ONNX Runtime 1.20.1 (`CPUExecutionProvider`,
-`--threads 2`, warmup 20, runs 100, `--dim batch_size=1`).
+`numpy` 2.5.5, CPUExecutionProvider.
 
-Model: `mobilenetv2-12.onnx` (SHA-256
+Model: `models/mobilenetv2-12.onnx` (13,964,571 bytes, SHA-256
 `c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5`).
+
+Calibration inputs: 100 seeded synthetic samples from uniform(-1, 1) (not
+real images). `accuracy` is `null` everywhere: no evaluation dataset was
+available, so no accuracy number is reported.
 
 ## Commands
 
 ```bash
 .venv/bin/ortrace-quantize quantize models/mobilenetv2-12.onnx \
   docs/results/mobilenetv2_int8.onnx --algorithm MinMax --calibration-samples 100 \
-  > docs/results/quantize.json
+  > docs/results/quantize.json 2> docs/results/quantize.stderr.log
 
 .venv/bin/ortrace-quantize diagnose models/mobilenetv2-12.onnx \
   docs/results/mobilenetv2_int8.onnx --threshold 30 --calibration-samples 100 \
-  > docs/results/diagnose.json
+  > docs/results/diagnose.json 2> docs/results/diagnose.stderr.log
 
 .venv/bin/ortrace-quantize heal models/mobilenetv2-12.onnx \
   docs/results/mobilenetv2_int8.onnx docs/results/mobilenetv2_healed.onnx \
-  --threshold 30 --calibration-samples 100 > docs/results/heal.json
-
-# Benchmarks of the quantized and healed models (not committed: 3.5 MB each, *.onnx ignored)
-./engine_cpp/build/ortrace_bench --model docs/results/mobilenetv2_int8.onnx \
-  --ep cpu --threads 2 --warmup 20 --runs 100 --dim batch_size=1 \
-  --export docs/results/mobilenetv2_int8_cpu.json
-./engine_cpp/build/ortrace_bench --model docs/results/mobilenetv2_healed.onnx \
-  --ep cpu --threads 2 --warmup 20 --runs 100 --dim batch_size=1 \
-  --export docs/results/mobilenetv2_healed_cpu.json
-
-./engine_cpp/build/ortrace_diff docs/results/mobilenetv2_cpu_run1.json \
-  docs/results/mobilenetv2_int8_cpu.json --force --html \
-  docs/results/diff_fp32_vs_int8.html > docs/results/diff_fp32_vs_int8.txt
+  --threshold 30 --calibration-samples 100 \
+  > docs/results/heal.json 2> docs/results/heal.stderr.log
 ```
-
-Calibration inputs are 100 seeded synthetic samples from uniform(-1, 1) (not
-real images). `accuracy` is `null` everywhere: no evaluation dataset was
-available, so no accuracy number is reported.
 
 ## Results (from the saved JSON files)
 
-- **Quantize:** QDQ MinMax, QInt8 weights and activations, 100 calibration
-  samples. Output `mobilenetv2_int8.onnx` is 3.5 MB vs 14 MB FP32
-  (`quantize.json`).
-- **Diagnose** (`diagnose.json`): only the model output tensor is compared —
-  1 "layer" (`output_0`, op_type `unknown`), not per-node internal layers.
-  SQNR = **11.386 dB**, cosine similarity = 0.9646, MSE = 0.2753,
-  marked sensitive (threshold 30 dB). `avg_sqnr_db` = 11.386.
-- **Heal** (`heal.json`): the sensitive "node" name `output_0` is not an actual
-  graph node name, so `nodes_to_exclude=["output_0"]` excluded nothing. The
-  healed model has the **same SHA-256 as the quantized model**
-  (`0872af1a…05cc03`). Before/after avg SQNR are both 11.386 dB,
-  `sensitive_node_count` stays 1, **`accuracy_recovered: false`**.
-- **Diff FP32 run 1 vs INT8** (`diff_fp32_vs_int8.txt`): mean 95.148 → 50.976
-  ms (-46.42%), p50 61.096 → 39.681 ms, p95 209.512 → 87.986 ms, p99
-  279.187 → 167.752 ms, throughput 10.510 → 19.617 inf/s. `ortrace_diff`
-  refused without `--force` because the model file names differ
-  (`mobilenetv2-12.onnx` vs `mobilenetv2_int8.onnx`); output with refusal is
-  in `diff_fp32_vs_int8_refused.txt`.
-- **Diff FP32 run 1 vs "healed"** (`diff_fp32_vs_healed.txt`): p50 46.554 ms,
-  mean 82.757 ms, throughput 12.084 inf/s. Because the healed model is
-  byte-identical to the INT8 model, this difference from the INT8 benchmark
-  (p50 39.681 ms) is purely run-to-run noise on this machine.
+- **Quantize** (`quantize.json`): QDQ MinMax, QInt8 weights and activations,
+  100 calibration samples, no nodes excluded. Output
+  `mobilenetv2_int8.onnx` is 3,596,044 bytes (3.6 MB) vs 13,964,571 bytes FP32,
+  SHA-256 `0872af1a944b68151c7b25d100af07cf9371840b2609a840de6cdb057f05cc03`.
+- **Diagnose** (`diagnose.json`): per-node outputs compared by ONNX node name
+  for `Conv`, `Gemm`, `MatMul`, `Add`. 63 nodes compared (52 Conv, 10 Add,
+  1 Gemm), 100 samples, threshold 30 dB. **62 of 63 nodes are sensitive**
+  (SQNR < 30 dB); only `Conv_0` is above threshold (45.76 dB). SQNR range
+  10.22–45.76 dB, cosine 0.9534–0.99999, MSE 5.9e-06–0.1584, avg SQNR
+  18.015 dB. Worst nodes: `Conv_94` 10.22, `Conv_95` 10.54, `Add_89` 11.86,
+  `Conv_88` 11.96, `Conv_65` 12.61 dB.
+- **Heal** (`heal.json`): threshold 30 dB, 62 flagged node names passed via
+  `nodes_to_exclude` (full list in `heal.json` → `heal_config.nodes_excluded`).
+  Healed model: 13,967,972 bytes, SHA-256
+  `1383f0178f51d3094f2e31b7616e6935613a99cc43d7f9e7b7ed7eeb8421c70b`
+  (differs from the INT8 model hash). Before: avg SQNR 18.015 dB, 62/63
+  sensitive. After: avg SQNR 31.352 dB, 21/63 sensitive,
+  `accuracy_recovered: true` (the flag only checks avg SQNR >= threshold).
 
 ## Honest caveats
 
-- **Healing did not recover anything.** `diagnose` compares only final model
-  outputs (known limitation), so `heal` received `output_0` and could not
-  exclude any real graph node. Treat "heal" here as untested on real per-node
-  sensitivity.
-- **Accuracy is unknown** (`null`): calibration inputs are synthetic
-  uniform noise, not ImageNet images; no eval dataset exists in this repo.
-- **Speed comparison is noisy.** Baseline runs varied 57% CV on p50 (see
-  `environment.md`). INT8 p50 is lower than every FP32 run in this session
-  (39.7 vs 60.0–150.7 ms), but with only one quantized run and a noisy
-  2-core Celeron, treat it as indicative.
-- Python quantization used ONNX Runtime 1.32.0 while the benchmark binary uses
-  ONNX Runtime 1.20.1. The QDQ model loaded and ran in 1.20.1, but versions
-  differ between the two steps.
+- **Healing is close to full dequantization.** Per-node SQNR is cumulative
+  downstream, so at a 30 dB threshold 62 of 63 diagnosed nodes were flagged.
+  Excluding 62 nodes leaves only `Conv_0` quantized among diagnosed nodes
+  (the healed graph still has 5 QuantizeLinear / 7 DequantizeLinear nodes for
+  non-diagnosed ops such as GlobalAveragePool/Reshape). Model size returns to
+  ~FP32 size. The SQNR improvement therefore comes mostly from removing
+  quantization, not from selective healing. A per-node threshold tuned to a
+  non-cumulative metric, or top-K exclusion, would be needed for selective
+  healing.
+- **Not fully recovered per node:** after heal, 21/63 nodes are still below
+  the 30 dB threshold (cumulative error from the remaining quantized ops).
+- **Accuracy is unknown** (`null`): calibration inputs are synthetic uniform
+  noise, not ImageNet images; no eval dataset exists in this repo.
+- **Excluded node types:** diagnose/heal cover `Conv`, `Gemm`, `MatMul`, `Add`
+  (the default diagnose op types). Other quantizable ops are not diagnosed.
+- Python quantization uses ONNX Runtime 1.32.0 while the C++ benchmark binary
+  uses ONNX Runtime 1.20.1 (reconciliation is a later step).
+
+Benchmarks and diffs for the FP32 / INT8 / healed models are produced in the
+stable-benchmark step and saved alongside these files.

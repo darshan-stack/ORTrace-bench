@@ -1,2 +1,0 @@
-[WARN] Diffing reports with detected differences (--force):
-  - model differs: before='mobilenetv2-12.onnx', after='mobilenetv2_healed.onnx'
