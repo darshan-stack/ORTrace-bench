@@ -58,6 +58,24 @@ TEST(TraceParserTest, EmptyVectorForTraceWithoutCompleteEvents) {
     std::filesystem::remove(tmp);
 }
 
+TEST(TraceParserTest, ParsesTopLevelArrayTraceFormat) {
+    // ONNX Runtime 1.32 writes the Chrome trace as a top-level JSON array.
+    const std::filesystem::path tmp =
+        std::filesystem::temp_directory_path() / "ortrace_array_trace.json";
+    std::ofstream out(tmp);
+    out << R"([{"cat":"Node","ph":"X","ts":10.0,"dur":5.0,"name":"Conv_0","args":{"provider":"CPUExecutionProvider"}},)"
+        << R"({"cat":"Session","ph":"i","ts":1.0,"name":"ignore"}])";
+    out.close();
+
+    const auto events = parse_ort_trace(tmp.string());
+    ASSERT_EQ(events.size(), 1u);
+    EXPECT_EQ(events[0].op_name, "Conv_0");
+    EXPECT_DOUBLE_EQ(events[0].start_us, 10.0);
+    EXPECT_DOUBLE_EQ(events[0].duration_us, 5.0);
+
+    std::filesystem::remove(tmp);
+}
+
 TEST(FindLatestProfileTest, PicksNewestMatchingJson) {
     const std::filesystem::path dir =
         std::filesystem::temp_directory_path() / "ortrace_profile_scan";

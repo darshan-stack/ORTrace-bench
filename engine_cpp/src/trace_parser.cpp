@@ -40,11 +40,18 @@ std::vector<TimelineEvent> parse_ort_trace(const std::string& trace_path) {
     in >> doc;
 
     std::vector<TimelineEvent> events;
-    if (!doc.contains("traceEvents") || !doc["traceEvents"].is_array()) {
+    // ORT <= 1.20 wraps events in {"traceEvents": [...]}; ORT 1.32 writes a
+    // top-level array of events.
+    const nlohmann::json* trace_events = nullptr;
+    if (doc.is_array()) {
+        trace_events = &doc;
+    } else if (doc.contains("traceEvents") && doc["traceEvents"].is_array()) {
+        trace_events = &doc["traceEvents"];
+    } else {
         return events;
     }
 
-    for (const auto& ev : doc["traceEvents"]) {
+    for (const auto& ev : *trace_events) {
         if (!ev.contains("ph") || !ev["ph"].is_string()) {
             continue;
         }
