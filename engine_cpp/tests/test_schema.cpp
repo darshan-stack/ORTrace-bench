@@ -2,7 +2,9 @@
 // schema/report.schema.json (no external schema library available offline).
 #include <fstream>
 #include <regex>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
@@ -102,6 +104,84 @@ TEST(SchemaTest, RealReportValidatesAgainstSchema) {
     validate(schema, report, "$", errors);
     for (const auto& e : errors) ADD_FAILURE() << e;
     EXPECT_TRUE(errors.empty());
+}
+
+// Keywords implemented by validate() above. Anything else in the schema is
+// rejected by SchemaUsesOnlySupportedKeywords below so the subset validator
+// cannot silently drift from schema/report.schema.json.
+//   Validation: type, const, enum, minLength, pattern, minimum, required,
+//               properties, additionalProperties (literal false only),
+//               items (single object schema only)
+//   Annotations (ignored by validate): $schema, $id, title, description
+const std::set<std::string> kSupportedKeywords = {
+    "type", "const", "enum", "minLength", "pattern", "minimum",
+    "required", "properties", "additionalProperties", "items",
+};
+const std::set<std::string> kAnnotationKeywords = {
+    "$schema", "$id", "title", "description",
+};
+
+void collect_unsupported(const json& schema, const std::string& path,
+                         std::vector<std::string>& unsupported) {
+    if (schema.is_boolean()) {
+        unsupported.push_back(path + ": boolean schemas are not supported");
+        return;
+    }
+    for (auto it = schema.begin(); it != schema.end(); ++it) {
+        const std::string& key = it.key();
+        const std::string here = path + "/" + key;
+        if (key == "properties") {
+            for (auto pit = it.value().begin(); pit != it.value().end(); ++pit) {
+                collect_unsupported(pit.value(), here + "/" + pit.key(), unsupported);
+            }
+            continue;
+        }
+        if (key == "items" || key == "additionalProperties") {
+            if (!it.value().is_object()) {
+                if (key == "items" || it.value() != false) {
+                    unsupported.push_back(here + ": only false / object schema form is supported");
+                }
+                continue;
+            }
+            if (key == "additionalProperties") {
+                unsupported.push_back(here + ": only literal false is supported");
+                continue;
+            }
+            collect_unsupported(it.value(), here, unsupported);
+            continue;
+        }
+        if (key == "required" || key == "enum" || key == "const") continue;
+        if (kSupportedKeywords.count(key) == 0 && kAnnotationKeywords.count(key) == 0) {
+            unsupported.push_back(here + ": unsupported keyword '" + key + "'");
+        }
+    }
+}
+
+std::vector<std::string> schema_unsupported_keywords(const json& schema) {
+    std::vector<std::string> unsupported;
+    collect_unsupported(schema, "$", unsupported);
+    return unsupported;
+}
+
+TEST(SchemaTest, SchemaUsesOnlySupportedKeywords) {
+    const json schema = load_json(ORTRACE_SCHEMA_PATH);
+    const auto unsupported = schema_unsupported_keywords(schema);
+    if (!unsupported.empty()) {
+        std::string msg =
+            "schema/report.schema.json uses keywords the C++ subset validator does not implement; "
+            "extend validate() in engine_cpp/tests/test_schema.cpp (or get approval for a full "
+            "JSON Schema library) and update docs/SCHEMA-VALIDATOR.md:\n";
+        for (const auto& u : unsupported) msg += "  - " + u + "\n";
+        FAIL() << msg;
+    }
+}
+
+TEST(SchemaTest, UnsupportedKeywordGuardFiresLoudly) {
+    json schema = load_json(ORTRACE_SCHEMA_PATH);
+    schema["properties"]["schema_version"]["maxLength"] = 5;
+    const auto unsupported = schema_unsupported_keywords(schema);
+    ASSERT_EQ(unsupported.size(), 1u);
+    EXPECT_NE(unsupported[0].find("maxLength"), std::string::npos) << unsupported[0];
 }
 
 TEST(SchemaTest, ValidatorRejectsBrokenReport) {
