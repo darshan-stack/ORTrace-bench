@@ -1,0 +1,24 @@
+{
+  "top1": 0.994,
+  "correct": 497,
+  "samples": 500,
+  "ci95_wilson": [
+    0.9825097478959467,
+    0.9979574037280398
+  ],
+  "class_indices": [
+    0,
+    217,
+    482,
+    491,
+    497,
+    566,
+    569,
+    571,
+    574,
+    701
+  ],
+  "model": "models/mobilenetv2-12.onnx",
+  "dataset": "imagenette2-320",
+  "split": "val"
+}

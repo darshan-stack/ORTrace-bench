@@ -3,6 +3,7 @@
   "weight_type": "QInt8",
   "activation_type": "QInt8",
   "calibration_sample_count": 100,
+  "calibration_source": "images",
   "nodes_to_exclude": [],
   "op_types_to_quantize": null,
   "format": "QDQ",

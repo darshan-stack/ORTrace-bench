@@ -1,0 +1,20 @@
+[
+  {
+    "method": "MinMax",
+    "sample_count": 10,
+    "accuracy": 0.988,
+    "avg_sqnr_db": 13.497276981901383
+  },
+  {
+    "method": "Entropy",
+    "sample_count": 10,
+    "accuracy": 0.988,
+    "avg_sqnr_db": 13.497276981901383
+  },
+  {
+    "method": "Percentile",
+    "sample_count": 10,
+    "accuracy": 0.988,
+    "avg_sqnr_db": 12.347841053364187
+  }
+]

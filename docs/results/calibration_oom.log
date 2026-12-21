@@ -1,0 +1,4 @@
+Dec 21 13:33:16 DGlegacy kernel: [    579]   108   579     3712       33       28        5         0    73728      164          -900 systemd-oomd
+Dec 21 13:33:16 DGlegacy kernel: oom-kill:constraint=CONSTRAINT_NONE,nodemask=(null),cpuset=init.scope,mems_allowed=0,global_oom,task_memcg=/user.slice/user-1000.slice/user@1000.service/app.slice/vte-spawn-dea44d75-fbbb-43ac-b517-24cdce119a83.scope,task=ortrace-quantiz,pid=58561,uid=1000
+Dec 21 13:33:16 DGlegacy kernel: Out of memory: Killed process 58561 (ortrace-quantiz) total-vm:4022004kB, anon-rss:2201372kB, file-rss:0kB, shmem-rss:0kB, UID:1000 pgtables:5984kB oom_score_adj:0
+Dec 21 13:33:17 DGlegacy kernel: oom_reaper: reaped process 58561 (ortrace-quantiz), now anon-rss:92kB, file-rss:0kB, shmem-rss:0kB
