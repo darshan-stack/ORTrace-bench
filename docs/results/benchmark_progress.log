@@ -1,0 +1,31 @@
+start fp32 run1 2026-12-21T09:19:30Z freq=2686227 temp_c=43 load=1.64 2.14 9.34
+end fp32 run1 rc=0 2026-12-21T09:19:41Z freq=2686254 temp_c=52 load=1.85 2.17 9.27
+start int8 run1 2026-12-21T09:19:41Z freq=2686417 temp_c=52 load=1.85 2.17 9.27
+end int8 run1 rc=0 2026-12-21T09:19:55Z freq=2188800 temp_c=52 load=2.82 2.36 9.22
+start healed run1 2026-12-21T09:19:55Z freq=2188833 temp_c=52 load=2.82 2.36 9.22
+end healed run1 rc=0 2026-12-21T09:20:10Z freq=2387757 temp_c=50 load=3.22 2.48 9.14
+start fp32 run2 2026-12-21T09:20:10Z freq=2387757 temp_c=50 load=3.22 2.48 9.14
+end fp32 run2 rc=0 2026-12-21T09:20:19Z freq=2387781 temp_c=52 load=3.12 2.47 9.10
+start int8 run2 2026-12-21T09:20:19Z freq=2402076 temp_c=52 load=3.12 2.47 9.10
+end int8 run2 rc=0 2026-12-21T09:20:32Z freq=2387781 temp_c=51 load=3.41 2.56 9.03
+start healed run2 2026-12-21T09:20:33Z freq=2389735 temp_c=51 load=3.41 2.56 9.03
+end healed run2 rc=0 2026-12-21T09:20:42Z freq=2288290 temp_c=52 load=3.27 2.56 8.96
+start fp32 run3 2026-12-21T09:20:42Z freq=2387781 temp_c=52 load=3.27 2.56 8.96
+end fp32 run3 rc=0 2026-12-21T09:20:51Z freq=2288290 temp_c=53 load=3.22 2.57 8.89
+start int8 run3 2026-12-21T09:20:51Z freq=2288313 temp_c=53 load=3.22 2.57 8.89
+end int8 run3 rc=0 2026-12-21T09:21:01Z freq=2387924 temp_c=53 load=3.11 2.57 8.82
+start healed run3 2026-12-21T09:21:01Z freq=2387805 temp_c=53 load=3.11 2.57 8.82
+end healed run3 rc=0 2026-12-21T09:21:10Z freq=2387733 temp_c=53 load=2.94 2.55 8.75
+start fp32 run4 2026-12-21T09:21:10Z freq=2387757 temp_c=53 load=2.94 2.55 8.75
+end fp32 run4 rc=0 2026-12-21T09:21:19Z freq=2387781 temp_c=54 load=2.86 2.54 8.71
+start int8 run4 2026-12-21T09:21:19Z freq=2387781 temp_c=54 load=2.86 2.54 8.71
+end int8 run4 rc=0 2026-12-21T09:21:30Z freq=2387781 temp_c=53 load=2.67 2.51 8.60
+start healed run4 2026-12-21T09:21:30Z freq=2487272 temp_c=53 load=2.67 2.51 8.60
+end healed run4 rc=0 2026-12-21T09:21:39Z freq=2387757 temp_c=54 load=2.62 2.51 8.57
+start fp32 run5 2026-12-21T09:21:39Z freq=2387757 temp_c=54 load=2.62 2.51 8.57
+end fp32 run5 rc=0 2026-12-21T09:21:48Z freq=2388736 temp_c=54 load=2.60 2.51 8.50
+start int8 run5 2026-12-21T09:21:48Z freq=2387463 temp_c=54 load=2.60 2.51 8.50
+end int8 run5 rc=0 2026-12-21T09:21:58Z freq=2387781 temp_c=54 load=2.58 2.51 8.44
+start healed run5 2026-12-21T09:21:58Z freq=2387781 temp_c=54 load=2.58 2.51 8.44
+end healed run5 rc=0 2026-12-21T09:22:08Z freq=2288290 temp_c=54 load=2.57 2.50 8.37
+DONE

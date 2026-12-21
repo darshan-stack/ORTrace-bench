@@ -1,0 +1,67 @@
+{
+  "accuracy": null,
+  "benchmark": {
+    "latency_ms": {
+      "count": 200,
+      "max": 187.693019,
+      "mean": 52.520854180000036,
+      "method": "nearest-rank",
+      "min": 42.831124,
+      "p50": 44.98665,
+      "p95": 93.095934,
+      "p99": 143.784072,
+      "stddev": 21.02640925278254,
+      "unit": "ms"
+    },
+    "throughput_ips": 19.040055909463874,
+    "timed_runs": 200,
+    "warmup_runs": 20
+  },
+  "model": {
+    "inputs": [
+      {
+        "dtype": "float32",
+        "name": "input",
+        "shape": [
+          1,
+          3,
+          224,
+          224
+        ]
+      }
+    ],
+    "name": "mobilenetv2_int8.onnx",
+    "outputs": [
+      {
+        "dtype": "float32",
+        "name": "output",
+        "shape": [
+          1,
+          1000
+        ]
+      }
+    ],
+    "path": "docs/results/mobilenetv2_int8.onnx"
+  },
+  "provenance": {
+    "is_synthetic": true,
+    "notes": "Benchmark inputs generated from model input metadata with a seeded RNG; latency is real, input data is synthetic."
+  },
+  "runtime": {
+    "actual_ep": "cpu",
+    "allow_fallback": false,
+    "available_eps": [
+      "CPUExecutionProvider"
+    ],
+    "fallback_occurred": false,
+    "fallback_reason": null,
+    "graph_optimization_level": "ORT_ENABLE_ALL",
+    "inter_op_threads": 0,
+    "intra_op_threads": 2,
+    "ort_version": "1.20.1",
+    "requested_ep": "cpu"
+  },
+  "schema_version": "1.0.0",
+  "timeline": null,
+  "timestamp_utc": "2026-12-21T09:21:30Z"
+}

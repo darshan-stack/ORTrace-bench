@@ -1,0 +1,30 @@
+Stable benchmark environment
+date: 2026-12-21T09:18:13Z
+host: Linux 6.8.0-149-generic x86_64
+os: Ubuntu 22.04.5 LTS
+cpu: Intel(R) Celeron(R) N4020 CPU @ 1.10GHz
+cores: 2
+governor: schedutil (write test: not writable; sudo requires password -> not changed)
+cpu_freq_khz_before: 2707577
+thermal_zone0_type: acpitz temp_c: 42
+thermal_x86_pkg_temp_c: 46
+loadavg_before: 1.17 2.06 9.95 2/1159 63313
+mem_before: used=2100MB available=965MB
+pin: taskset -c 0,1
+bench: engine_cpp/build/ortrace_bench (ORT 1.20.1)
+args: --ep cpu --threads 2 --warmup 20 --runs 200 --dim batch_size=1 --export <report>
+other apps: not closed (desktop session with browser processes running; see loadavg)
+models:
+c0c3f76d93fa3fd6580652a45618618a220fced18babf65774ed169de0432ad5  models/mobilenetv2-12.onnx
+f181e214dbcadde40946f5c5de105f466f437cd1e7006d26d2dca1dd39e681f3  docs/results/mobilenetv2_int8.onnx
+30acad41711e09ffa83201647ad9306407d14c2bb16f3a7125dabf2b9ec9fe85  docs/results/mobilenetv2_healed.onnx
+13967981 docs/results/mobilenetv2_healed.onnx
+3596026 docs/results/mobilenetv2_int8.onnx
+13964571 models/mobilenetv2-12.onnx
+
+Observed during the 15 benchmark runs (from benchmark_progress.log):
+  window_utc: 2026-12-21T09:19:30Z .. 2026-12-21T09:22:08Z
+  scaling_cur_freq_khz: min=2188800 max=2686417 (sampled before/after each run; governor schedutil, not changed)
+  acpitz_temp_c: min=43 max=54
+  1-min_load_at_run_boundaries: min=1.64 max=3.41
+  note: desktop processes were running throughout (load > 2 on 2 cores); they were not closed.

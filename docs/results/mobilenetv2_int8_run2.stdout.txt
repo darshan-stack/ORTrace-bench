@@ -1,0 +1,6 @@
+Model: mobilenetv2_int8.onnx
+EP: cpu | OptLevel: ORT_ENABLE_ALL
+Warmup: 20 | Runs: 200
+Latency (ms, nearest-rank): p50=45.703 p95=165.632 p99=232.400 mean=63.579 min=42.767 max=343.676
+Throughput (inf/s): 15.728
+Report written to: docs/results/mobilenetv2_int8_run2.json
