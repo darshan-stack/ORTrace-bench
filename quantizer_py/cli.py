@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import subprocess
 import sys
 from typing import Any, Iterator
 
@@ -20,6 +22,11 @@ from onnxruntime.quantization.calibrate import CalibrationDataReader
 
 from .diagnose import diagnose_model
 from .heal import heal_model
+from .images import (
+    evaluate_accuracy,
+    load_image_array,
+    make_image_calibration_reader,
+)
 from .merge import calibration_entry, merge_into_report
 from .quantize import QuantizeConfig, quantize_model
 
@@ -55,20 +62,49 @@ class SyntheticCalibrationReader(CalibrationDataReader):
         self._rng = np.random.default_rng(self._seed)
 
 
-def _build_calibration_reader(model_path: str, sample_count: int) -> CalibrationDataReader:
+def _build_calibration_reader(
+    model_path: str,
+    sample_count: int,
+    calibration_source: str = "synthetic",
+    images_dir: str | None = None,
+    images_split: str = "train",
+) -> CalibrationDataReader:
+    if calibration_source == "images":
+        if not images_dir:
+            raise ValueError(
+                "--images-dir is required when --calibration-source images."
+            )
+        return make_image_calibration_reader(
+            model_path, images_dir, images_split, sample_count
+        )
     return SyntheticCalibrationReader(model_path, sample_count)
 
 
-def cmd_quantize(args: argparse.Namespace) -> int:
-    config = QuantizeConfig(
+def _reader_for_args(args: argparse.Namespace) -> CalibrationDataReader:
+    return _build_calibration_reader(
+        args.model,
+        args.calibration_samples,
+        args.calibration_source,
+        args.images_dir,
+        args.images_split,
+    )
+
+
+def _quantize_config_from_args(args: argparse.Namespace) -> QuantizeConfig:
+    return QuantizeConfig(
         algorithm=args.algorithm,
         weight_type=args.weight_type,
         activation_type=args.activation_type,
         calibration_sample_count=args.calibration_samples,
+        calibration_source=args.calibration_source,
         nodes_to_exclude=args.exclude_node or [],
         op_types_to_quantize=args.op_types or None,
     )
-    reader = _build_calibration_reader(args.model, args.calibration_samples)
+
+
+def cmd_quantize(args: argparse.Namespace) -> int:
+    config = _quantize_config_from_args(args)
+    reader = _reader_for_args(args)
     record = quantize_model(
         model_path=args.model,
         output_path=args.output,
@@ -80,7 +116,7 @@ def cmd_quantize(args: argparse.Namespace) -> int:
 
 
 def cmd_diagnose(args: argparse.Namespace) -> int:
-    reader = _build_calibration_reader(args.model, args.calibration_samples)
+    reader = _reader_for_args(args)
     result = diagnose_model(
         fp32_model_path=args.model,
         qdq_model_path=args.qdq_model,
@@ -88,13 +124,14 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
         sensitivity_threshold_db=args.threshold,
         op_types=args.op_types or None,
     )
+    result["calibration_source"] = args.calibration_source
     print(json.dumps(result, indent=2))
     return 0
 
 
 def cmd_heal(args: argparse.Namespace) -> int:
     # First diagnose to find sensitive nodes.
-    reader = _build_calibration_reader(args.model, args.calibration_samples)
+    reader = _reader_for_args(args)
     diagnosis = diagnose_model(
         fp32_model_path=args.model,
         qdq_model_path=args.qdq_model,
@@ -130,6 +167,7 @@ def cmd_heal(args: argparse.Namespace) -> int:
             calibrated_qdq_path=args.output,
             calibration_data_reader=reader,
             sensitive_nodes=sensitive,
+            config=_quantize_config_from_args(args),
             sensitivity_threshold_db=args.threshold,
             op_types=args.op_types or None,
         )
@@ -159,13 +197,117 @@ def cmd_merge(args: argparse.Namespace) -> int:
             )
         ]
 
+    accuracy = None
+    if args.accuracy:
+        with open(args.accuracy, "r", encoding="utf-8") as fh:
+            accuracy = json.load(fh)
+
     merge_into_report(
         report_path=args.report,
         diagnosis=diagnosis,
         calibration_comparison=calibration_comparison,
         output_path=args.output,
+        accuracy=accuracy,
+        provenance_notes=args.provenance_notes,
     )
     print(f"Merged quantization results into {args.output or args.report}")
+    return 0
+
+
+def cmd_evaluate(args: argparse.Namespace) -> int:
+    images, labels, _ = load_image_array(
+        args.images_dir, args.split, args.samples, cache=not args.no_cache
+    )
+    result = evaluate_accuracy(args.model, images, labels)
+    result.update(
+        {
+            "model": args.model,
+            "dataset": os.path.basename(os.path.normpath(args.images_dir)),
+            "split": args.split,
+        }
+    )
+    text = json.dumps(result, indent=2)
+    print(text)
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
+    return 0
+
+
+def _run_cli(args: list[str]) -> dict:
+    """Run a CLI subcommand in a fresh process (isolates ORT memory per stage)."""
+    snippet = (
+        "from quantizer_py.cli import main; import sys; "
+        "sys.exit(main(sys.argv[1:]))"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", snippet, *args], capture_output=True, text=True
+    )
+    if proc.returncode != 0:
+        detail = proc.stderr.strip() or proc.stdout.strip()
+        raise RuntimeError(
+            f"ortrace-quantize {' '.join(args)} failed ({proc.returncode}): {detail}"
+        )
+    # Entropy calibration prints "Finding optimal threshold ..." before the JSON.
+    start = proc.stdout.find("{")
+    if start < 0:
+        raise RuntimeError(f"ortrace-quantize {' '.join(args)} printed no JSON")
+    return json.loads(proc.stdout[start:])
+
+
+def cmd_compare_calibration(args: argparse.Namespace) -> int:
+    # ORT's Entropy/Percentile HistogramCalibrater buffers every sample's
+    # intermediate outputs in memory before histogramming; at 100 images that
+    # exceeded this machine's RAM. Each quantize/diagnose stage runs in its own
+    # subprocess so peak memory is released between stages.
+    eval_images, eval_labels, _ = load_image_array(
+        args.images_dir, args.eval_split, args.eval_samples, cache=not args.no_cache
+    )
+    stem = os.path.splitext(os.path.basename(args.model))[0]
+    common = [
+        "--calibration-source", "images",
+        "--images-dir", args.images_dir,
+        "--images-split", args.calibration_split,
+        "--calibration-samples", str(args.calibration_samples),
+    ]
+    op_args = ["--op-types", *args.op_types] if args.op_types else []
+    entries: list[dict[str, Any]] = []
+    details: list[dict[str, Any]] = []
+    for algo in ("MinMax", "Entropy", "Percentile"):
+        out_model = os.path.join(args.work_dir, f"{stem}_int8_{algo.lower()}.onnx")
+        _run_cli(["quantize", args.model, out_model, *common,
+                  "--algorithm", algo, *op_args])
+        diag = _run_cli(["diagnose", args.model, out_model, *common,
+                         "--threshold", str(args.threshold), *op_args])
+        acc = evaluate_accuracy(out_model, eval_images, eval_labels)
+        entry = calibration_entry(
+            algo, args.calibration_samples, acc["top1"], diag["avg_sqnr_db"]
+        )
+        entries.append(entry)
+        details.append(
+            {
+                "method": algo,
+                "model": out_model,
+                "calibration": {
+                    "source": "images",
+                    "split": args.calibration_split,
+                    "sample_count": args.calibration_samples,
+                },
+                "accuracy": acc,
+                "avg_sqnr_db": diag["avg_sqnr_db"],
+                "sensitive_node_count": diag["sensitive_node_count"],
+                "total_node_count": diag["total_node_count"],
+            }
+        )
+        print(json.dumps(details[-1]), flush=True)
+    text = json.dumps(details, indent=2)
+    if args.output:
+        with open(args.output, "w", encoding="utf-8") as fh:
+            json.dump(entries, fh, indent=2)
+            fh.write("\n")
+    if args.details:
+        with open(args.details, "w", encoding="utf-8") as fh:
+            fh.write(text + "\n")
     return 0
 
 
@@ -179,7 +321,23 @@ def build_parser() -> argparse.ArgumentParser:
             "--calibration-samples",
             type=int,
             default=100,
-            help="Number of synthetic calibration samples (default: 100)",
+            help="Number of calibration samples (default: 100)",
+        )
+        p.add_argument(
+            "--calibration-source",
+            choices=["images", "synthetic"],
+            default="images",
+            help="Calibration data source (default: images; synthetic uses RNG noise)",
+        )
+        p.add_argument(
+            "--images-dir",
+            default=None,
+            help="Dataset root with train/ and val/ synset folders (Imagenette layout)",
+        )
+        p.add_argument(
+            "--images-split",
+            default="train",
+            help="Dataset split used for calibration images (default: train)",
         )
         p.add_argument(
             "--algorithm",
@@ -241,8 +399,49 @@ def build_parser() -> argparse.ArgumentParser:
         "--calibration-comparison",
         help="Optional calibration comparison JSON array",
     )
+    p_merge.add_argument(
+        "--accuracy", help="Optional accuracy JSON (from evaluate) to fill accuracy"
+    )
+    p_merge.add_argument(
+        "--provenance-notes", help="Optional provenance notes text override"
+    )
     p_merge.add_argument("--output", help="Output report path (default: overwrite input)")
     p_merge.set_defaults(func=cmd_merge)
+
+    p_eval = sub.add_parser(
+        "evaluate", help="Top-1 accuracy on real images (Wilson 95%% CI)"
+    )
+    p_eval.add_argument("model", help="ONNX model path")
+    p_eval.add_argument(
+        "--images-dir", required=True, help="Dataset root (Imagenette layout)"
+    )
+    p_eval.add_argument("--split", default="val", help="Dataset split (default: val)")
+    p_eval.add_argument(
+        "--samples", type=int, default=500, help="Number of eval images (default: 500)"
+    )
+    p_eval.add_argument("--no-cache", action="store_true", help="Bypass image cache")
+    p_eval.add_argument("--output", help="Write accuracy JSON to this path")
+    p_eval.set_defaults(func=cmd_evaluate)
+
+    p_cmp = sub.add_parser(
+        "compare-calibration",
+        help="Quantize/diagnose/evaluate MinMax, Entropy and Percentile calibration",
+    )
+    p_cmp.add_argument("model", help="FP32 ONNX model path")
+    p_cmp.add_argument(
+        "--images-dir", required=True, help="Dataset root (Imagenette layout)"
+    )
+    p_cmp.add_argument("--calibration-split", default="train")
+    p_cmp.add_argument("--calibration-samples", type=int, default=100)
+    p_cmp.add_argument("--eval-split", default="val")
+    p_cmp.add_argument("--eval-samples", type=int, default=500)
+    p_cmp.add_argument("--threshold", type=float, default=30.0)
+    p_cmp.add_argument("--op-types", nargs="+", default=None)
+    p_cmp.add_argument("--work-dir", default=".")
+    p_cmp.add_argument("--no-cache", action="store_true")
+    p_cmp.add_argument("--output", help="Write calibration_comparison[] JSON array")
+    p_cmp.add_argument("--details", help="Write detailed per-method JSON")
+    p_cmp.set_defaults(func=cmd_compare_calibration)
 
     return parser
 
@@ -250,7 +449,11 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    return args.func(args)
+    try:
+        return args.func(args)
+    except (ValueError, RuntimeError, FileNotFoundError) as exc:
+        print(json.dumps({"error": str(exc)}, indent=2))
+        return 1
 
 
 if __name__ == "__main__":

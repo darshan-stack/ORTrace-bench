@@ -51,3 +51,6 @@ node_modules
 
 # Checked-in tiny test fixtures
 !engine_cpp/tests/fixtures/*.onnx
+
+# Datasets and image caches
+datasets/

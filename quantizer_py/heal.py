@@ -59,6 +59,7 @@ def heal_model(
         weight_type=cfg.weight_type,
         activation_type=cfg.activation_type,
         calibration_sample_count=cfg.calibration_sample_count,
+        calibration_source=cfg.calibration_source,
         nodes_to_exclude=list(sensitive_nodes),
         op_types_to_quantize=cfg.op_types_to_quantize,
         extra_options=cfg.extra_options,
@@ -109,6 +110,7 @@ def heal_model(
             "sensitivity_threshold_db": sensitivity_threshold_db,
             "algorithm": heal_cfg.algorithm,
             "calibration_sample_count": heal_cfg.calibration_sample_count,
+            "calibration_source": heal_cfg.calibration_source,
         },
         "before": {
             "sensitive_node_count": before["sensitive_node_count"],

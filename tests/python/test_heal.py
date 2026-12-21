@@ -142,6 +142,7 @@ class HealTest(unittest.TestCase):
             code = cli_main([
                 "heal", str(self.fp32), str(self.qdq), str(healed),
                 "--threshold", "-1000", "--calibration-samples", "4",
+                "--calibration-source", "synthetic",
             ])
         self.assertEqual(code, 1)
         self.assertFalse(healed.exists())

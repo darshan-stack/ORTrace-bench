@@ -24,6 +24,7 @@ class QuantizeConfig:
     weight_type: str = "QInt8"           # QInt8 | QUInt8
     activation_type: str = "QInt8"       # QInt8 | QUInt8
     calibration_sample_count: int = 100
+    calibration_source: str = "synthetic"  # synthetic | images
     nodes_to_exclude: list[str] = field(default_factory=list)
     op_types_to_quantize: Optional[list[str]] = None
     extra_options: dict = field(default_factory=dict)
@@ -89,6 +90,7 @@ def quantize_model(
         "weight_type": cfg.weight_type,
         "activation_type": cfg.activation_type,
         "calibration_sample_count": cfg.calibration_sample_count,
+        "calibration_source": cfg.calibration_source,
         "nodes_to_exclude": list(cfg.nodes_to_exclude),
         "op_types_to_quantize": cfg.op_types_to_quantize,
         "format": "QDQ",
