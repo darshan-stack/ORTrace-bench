@@ -3,17 +3,17 @@
   "benchmark": {
     "latency_ms": {
       "count": 200,
-      "max": 343.675974,
-      "mean": 63.57926145,
+      "max": 184.96496,
+      "mean": 53.3632917,
       "method": "nearest-rank",
-      "min": 42.766824,
-      "p50": 45.70257,
-      "p95": 165.631821,
-      "p99": 232.399816,
-      "stddev": 46.18175867692693,
+      "min": 43.243825,
+      "p50": 45.367246,
+      "p95": 98.28968,
+      "p99": 156.274502,
+      "stddev": 22.56193313067454,
       "unit": "ms"
     },
-    "throughput_ips": 15.728399122509783,
+    "throughput_ips": 18.739473674559697,
     "timed_runs": 200,
     "warmup_runs": 20
   },
@@ -58,10 +58,10 @@
     "graph_optimization_level": "ORT_ENABLE_ALL",
     "inter_op_threads": 0,
     "intra_op_threads": 2,
-    "ort_version": "1.20.1",
+    "ort_version": "1.32.0",
     "requested_ep": "cpu"
   },
   "schema_version": "1.0.0",
   "timeline": null,
-  "timestamp_utc": "2026-12-21T09:20:32Z"
+  "timestamp_utc": "2026-12-21T09:39:17Z"
 }

@@ -182,7 +182,7 @@ See `schema/report.schema.json` for the authoritative contract. Minimal shape:
     "outputs": [{ "name": "y", "dtype": "float32", "shape": [1, 1000] }]
   },
   "runtime": {
-    "ort_version": "1.20.1",
+    "ort_version": "1.32.0",
     "requested_ep": "cpu",
     "actual_ep": "cpu",
     "allow_fallback": false,
@@ -243,7 +243,7 @@ inputs were RNG-generated from metadata).
 
 | Dependency | Version | License |
 |---|---|---|
-| ONNX Runtime (C++ SDK) | 1.20.1 (downloaded by CI) | MIT |
+| ONNX Runtime (C++ SDK) | 1.32.0 (downloaded by CI) | MIT |
 | nlohmann/json | 3.12.0 (FetchContent) | MIT |
 | GoogleTest | 1.18.0 (FetchContent) | BSD-3-Clause |
 | onnxruntime (Python) | 1.32.0 (pinned in `requirements.lock`) | MIT |
@@ -263,7 +263,7 @@ only CPU is verified.
 
 MobileNetV2 (`mobilenetv2-12.onnx`; INT8 = real-image QDQ MinMax; HEALED =
 heal output), batch 1, warmup 20 / 200 timed runs, `--ep cpu --threads 2`,
-pinned with `taskset -c 0,1`, ORT 1.20.1 `CPUExecutionProvider`, Intel
+pinned with `taskset -c 0,1`, ORT 1.32.0 `CPUExecutionProvider`, Intel
 Celeron N4020, Ubuntu 22.04.5. Each model was run in 5 separate processes,
 interleaved round-robin (15 reports:
 `docs/results/mobilenetv2_{fp32,int8,healed}_run1..5.json`). The table shows
@@ -271,30 +271,34 @@ the **median across the 5 runs of each per-run statistic**, with run-to-run
 CV = sample standard deviation (n-1) / mean × 100. Values are computed by
 `scripts/summarize_benchmarks.py` from those reports
 (`docs/results/stable_benchmarks_summary.json`). Environment, sampled
-frequency (2.19–2.69 GHz, `schedutil` governor — not writable without sudo)
-and temperature (43–54 °C acpitz) are recorded in
+frequency (1.99–2.78 GHz, `schedutil` governor — not writable without sudo)
+and temperature (50–57 °C acpitz) are recorded in
 `docs/results/benchmark_environment.txt`.
 
 | Model | p50 med (ms) | p95 med (ms) | p99 med (ms) | mean med (ms) | throughput med (inf/s) | CV p50 | CV mean | CV throughput |
 |---|---|---|---|---|---|---|---|---|
-| FP32 | 37.246 | 43.150 | 56.562 | 38.460 | 26.001 | 8.86% | 10.71% | 9.45% |
-| INT8 | 44.987 | 93.096 | 126.497 | 52.521 | 19.040 | 14.64% | 15.91% | 15.53% |
-| HEALED | 38.941 | 46.303 | 84.139 | 40.617 | 24.620 | 24.48% | 25.63% | 19.14% |
+| FP32 | 37.202 | 65.909 | 111.997 | 41.447 | 24.127 | 4.67% | 7.42% | 7.40% |
+| INT8 | 44.742 | 57.119 | 102.622 | 47.894 | 20.880 | 6.00% | 10.60% | 10.81% |
+| HEALED | 38.735 | 45.282 | 63.269 | 39.802 | 25.125 | 1.00% | 4.99% | 4.92% |
 
-Per-run p50 range: FP32 37.049–44.925 ms, INT8 44.633–60.748 ms, HEALED
-38.450–62.619 ms. **Variance is still high**: tail latencies have CV 30–52%
-and HEALED p50/mean CV is ~25%. Run 1 of each model was slower; load average
-was 1.6–3.4 on 2 cores (desktop processes were not closed) and the sampled
-CPU frequency fell from 2.69 GHz to 2.19–2.39 GHz under sustained load.
+Per-run p50 range: FP32 33.547–37.605 ms, INT8 38.981–45.367 ms, HEALED
+37.941–38.931 ms. **Variance is still high in the tail latencies**: p95/p99
+CV is 10–52% (p99 CV 51.75% FP32, 43.96% INT8, 52.43% HEALED), while p50/mean
+CV is 1–11%. Load average was 2.2–3.0 on 2 cores (desktop processes were not
+closed) and the sampled CPU frequency ranged 1.99–2.78 GHz under the
+`schedutil` governor.
 
-Under these pinned conditions **INT8 is 36.6% slower than FP32 in median mean
-latency** (52.521 vs 38.460 ms; CV 15.91% / 10.71%), and FP32 vs HEALED
-(+8.23% mean) is within run-to-run noise. The earlier single-run 100-run
-comparison that showed INT8 faster is not robust and is withdrawn. Diff
-outputs with measured CVs: `docs/results/diff_fp32_vs_int8_stable.txt` (mean
-delta +36.56% > max CV 15.91%, no warning) and
-`docs/results/diff_fp32_vs_healed_stable.txt` (delta +8.23% < max CV 25.63%,
-warning printed). Accuracy is evaluated in the quantization section below.
+Under these pinned conditions **INT8 is slower than FP32**: median mean
+47.894 vs 41.447 ms (+15.55%; CV 10.60% / 7.42%), median p50 44.742 vs
+37.202 ms (+20.27%), throughput 20.880 vs 24.127 inf/s. HEALED (39.802 ms
+median mean, CV 4.99%) is within run-to-run noise of FP32. The earlier
+single-run 100-run comparison that showed INT8 faster is not robust and is
+withdrawn. Diff outputs with measured CVs (run with the median-p50 report of
+each model): `docs/results/diff_fp32_vs_int8_stable.txt` (mean delta +15.66%
+> max CV 10.60%, no warning) and
+`docs/results/diff_fp32_vs_healed_stable.txt` (mean delta -0.32% < max CV
+7.42%, warning printed). Accuracy is evaluated in the quantization section
+below.
 
 ## Quantization doctor results (MobileNetV2)
 
@@ -309,8 +313,8 @@ samples:
 - `heal`: excluded `output_0` (not a real graph node), so the healed model is
   byte-identical to the quantized model. SQNR remains 11.386 dB and
   `accuracy_recovered` is `false`.
-- Speed (5×200-run medians above): FP32 mean 38.460 ms (CV 10.71%) vs INT8
-  52.521 ms (CV 15.91%) — INT8 is 36.6% slower on this CPU; the earlier
+- Speed (5×200-run medians above): FP32 mean 41.447 ms (CV 7.42%) vs INT8
+  47.894 ms (CV 10.60%) — INT8 is 15.6% slower on this CPU; the earlier
   single-run FP32→INT8 speedup claim is withdrawn (see benchmark section).
 - `accuracy` is `null`: no evaluation dataset exists; calibration inputs are
   seeded uniform noise, not real data.

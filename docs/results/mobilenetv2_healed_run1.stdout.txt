@@ -1,6 +1,6 @@
 Model: mobilenetv2_healed.onnx
 EP: cpu | OptLevel: ORT_ENABLE_ALL
 Warmup: 20 | Runs: 200
-Latency (ms, nearest-rank): p50=62.619 p95=117.725 p99=131.375 mean=66.831 min=37.417 max=185.438
-Throughput (inf/s): 14.963
+Latency (ms, nearest-rank): p50=37.941 p95=43.768 p99=63.269 mean=38.036 min=32.279 max=77.120
+Throughput (inf/s): 26.291
 Report written to: docs/results/mobilenetv2_healed_run1.json

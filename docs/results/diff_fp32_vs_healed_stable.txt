@@ -1,13 +1,13 @@
 ortrace diff
   before: docs/results/mobilenetv2_fp32_run5.json
-  after:  docs/results/mobilenetv2_healed_run5.json
+  after:  docs/results/mobilenetv2_healed_run2.json
 
 Metric            | Before   | After    | Delta    | %Change  | Note
 ------------------|----------|----------|----------|----------|----------------------------------------
-mean (ms)         |   38.460 |   41.625 |    3.165 |    8.23%
-p50 (ms)          |   37.246 |   38.941 |    1.696 |          | 
-p95 (ms)          |   43.150 |   52.127 |    8.977 |          | 
-p99 (ms)          |   56.562 |   96.126 |   39.564 |          | 
-throughput (inf/s)|   26.001 |   24.024 |   -1.977 |          | 
-run-to-run CV (%) |   10.71% |   25.63% |        - |        - | measured across repeated separate runs
-WARNING: mean delta 8.23% is smaller than run-to-run variation (max CV 25.63%); treat as within run-to-run noise.
+mean (ms)         |   41.447 |   41.315 |   -0.132 |   -0.32% | RUN-TO-RUN NOISE EXCEEDS DELTA
+p50 (ms)          |   37.202 |   38.735 |    1.532 |          | 
+p95 (ms)          |   65.909 |   52.812 |  -13.097 |          | 
+p99 (ms)          |  111.997 |   81.929 |  -30.068 |          | 
+throughput (inf/s)|   24.127 |   24.204 |    0.077 |          | 
+run-to-run CV (%) |    7.42% |    4.99% |        - |        - | measured across repeated separate runs
+WARNING: mean delta -0.32% is smaller than run-to-run variation (max CV 7.42%); treat as within run-to-run noise.

@@ -168,8 +168,9 @@ top-1.
 - **Image decoding:** uses system `ffmpeg` (no new Python dependency);
   resize/crop filters are bilinear and may differ slightly from torchvision's
   default implementation.
-- Python quantization uses ONNX Runtime 1.32.0 while the C++ benchmark binary
-  uses ONNX Runtime 1.20.1 (reconciliation is a later step).
+- Both Python quantization and the C++ benchmark binary now use ONNX Runtime
+  1.32.0 (reconciled in Step 5; earlier runs in this file were produced with
+  the C++ engine at 1.20.1, see `environment.md`).
 
-Benchmarks and diffs for the FP32 / INT8 / healed models are produced in the
-stable-benchmark step and saved alongside these files.
+Stable benchmarks and diffs for the FP32 / INT8 / healed models are saved in
+`docs/results/stable_benchmarks_summary.json` and the README benchmark table.

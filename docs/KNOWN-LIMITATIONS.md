@@ -4,8 +4,8 @@
 
 The original Windows/Device Guard environment notes are obsolete: the project
 was rebuilt and verified on Linux x64 (Ubuntu 22.04, Intel Celeron N4020,
-2 cores, g++ 11.4.0, ONNX Runtime 1.20.1 C++ SDK, Python 3.12 + onnxruntime
-1.32.0). Build, ctest, Python tests, and CI all pass on that machine.
+2 cores, g++ 11.4.0, ONNX Runtime 1.32.0 for both the C++ SDK and Python
+3.12 onnxruntime). Build, ctest, Python tests, and CI all pass on that machine.
 
 Still not verified:
 
