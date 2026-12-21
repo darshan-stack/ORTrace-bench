@@ -86,6 +86,7 @@ def cmd_diagnose(args: argparse.Namespace) -> int:
         qdq_model_path=args.qdq_model,
         calibration_data_reader=reader,
         sensitivity_threshold_db=args.threshold,
+        op_types=args.op_types or None,
     )
     print(json.dumps(result, indent=2))
     return 0
@@ -99,6 +100,7 @@ def cmd_heal(args: argparse.Namespace) -> int:
         qdq_model_path=args.qdq_model,
         calibration_data_reader=reader,
         sensitivity_threshold_db=args.threshold,
+        op_types=args.op_types or None,
     )
     sensitive = [
         layer["name"]
@@ -124,6 +126,7 @@ def cmd_heal(args: argparse.Namespace) -> int:
         calibration_data_reader=reader,
         sensitive_nodes=sensitive,
         sensitivity_threshold_db=args.threshold,
+        op_types=args.op_types or None,
     )
     print(json.dumps(result, indent=2))
     return 0
@@ -198,7 +201,7 @@ def build_parser() -> argparse.ArgumentParser:
             "--op-types",
             nargs="+",
             default=None,
-            help="Op types to quantize (default: all supported)",
+            help="Op types to quantize or diagnose (default: all supported / Conv, Gemm, MatMul, Add)",
         )
         p.add_argument(
             "--threshold",

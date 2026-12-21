@@ -6,7 +6,7 @@ names found during diagnosis, then re-runs diagnosis to confirm recovery.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Optional, Sequence
 
 from .diagnose import diagnose_model
 from .quantize import QuantizeConfig, quantize_model
@@ -26,6 +26,7 @@ def heal_model(
     sensitive_nodes: list[str],
     config: Optional[QuantizeConfig] = None,
     sensitivity_threshold_db: float = 30.0,
+    op_types: Optional[Sequence[str]] = None,
 ) -> dict:
     """Re-quantize excluding `sensitive_nodes`, then diagnose the healed model.
 
@@ -55,12 +56,12 @@ def heal_model(
     _rewind(calibration_data_reader)
     before = diagnose_model(
         fp32_model_path, qdq_model_path, calibration_data_reader,
-        sensitivity_threshold_db=sensitivity_threshold_db,
+        sensitivity_threshold_db=sensitivity_threshold_db, op_types=op_types,
     )
     _rewind(calibration_data_reader)
     after = diagnose_model(
         fp32_model_path, calibrated_qdq_path, calibration_data_reader,
-        sensitivity_threshold_db=sensitivity_threshold_db,
+        sensitivity_threshold_db=sensitivity_threshold_db, op_types=op_types,
     )
 
     before_avg = before.get("avg_sqnr_db")

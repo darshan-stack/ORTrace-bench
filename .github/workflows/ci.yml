@@ -57,6 +57,7 @@ jobs:
         run: |
           python -m unittest discover -s tests/python -p "test_quantizer.py" -v
           python -m unittest discover -s tests/python -p "test_merge_schema.py" -v
+          python -m unittest discover -s tests/python -p "test_diagnose.py" -v
 
   web_lab:
     name: Web viewer (typecheck + static build)
